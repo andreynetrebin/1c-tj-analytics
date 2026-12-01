@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>1C TJ Analytics</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js" defer></script>
+  <script src="/assets/js/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark">TJ</span>
+        <span><strong>1C TJ Analytics</strong><small>Анализ техжурнала</small></span>
+      </a>
+      <nav class="navigation" aria-label="Основная навигация">
+        <a class="nav-link active" href="#overview">Обзор</a>
+        <a class="nav-link disabled" href="#locks" aria-disabled="true">Блокировки <span>скоро</span></a>
+        <a class="nav-link disabled" href="#performance" aria-disabled="true">Производительность <span>скоро</span></a>
+        <a class="nav-link disabled" href="#events" aria-disabled="true">Исследователь событий <span>скоро</span></a>
+      </nav>
+      <div class="sidebar-footer">ClickHouse · технологический журнал 1С</div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">МОНИТОРИНГ</p>
+          <h1>Общая аналитика</h1>
+          <p class="subtitle">Сводная информация по загруженным событиям технологического журнала</p>
+        </div>
+        <div class="connection-status" id="connection-status" data-state="checking">
+          <span class="status-dot"></span><span>Проверка подключения…</span>
+        </div>
+      </header>
+
+      <section class="metrics-grid" aria-label="Основные показатели">
+        <article class="metric-card">
+          <span class="metric-label">Всего событий</span>
+          <strong class="metric-value" id="events-total">—</strong>
+          <span class="metric-hint">В таблице ClickHouse</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">Соединений</span>
+          <strong class="metric-value" id="connections-total">—</strong>
+          <span class="metric-hint">Уникальные t_connectID</span>
+        </article>
+        <article class="metric-card">
+          <span class="metric-label">Последнее событие</span>
+          <strong class="metric-value metric-date" id="last-event-at">—</strong>
+          <span class="metric-hint">Время ClickHouse</span>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div><h2>Состояние системы</h2><p>Проверка API и соединения с ClickHouse</p></div>
+          <button class="refresh-button" id="refresh-button" type="button">Обновить</button>
+        </div>
+        <div class="system-row"><span>Backend API</span><strong id="api-state">Проверка…</strong></div>
+        <div class="system-row"><span>ClickHouse</span><strong id="clickhouse-state">Проверка…</strong></div>
+        <p class="error-message" id="error-message" role="status"></p>
+      </section>
+
+      <footer class="page-footer">1C TJ Analytics <span>·</span> Начальная версия</footer>
+    </main>
+  </div>
+</body>
+</html>
