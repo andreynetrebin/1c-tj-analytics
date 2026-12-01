@@ -204,6 +204,8 @@ def overview(
             "period": period if not (date_from and date_to) else "custom",
             "date_from": start_local.isoformat(),
             "date_to": end_local.isoformat(),
+            "previous_date_from": previous_start_local.isoformat(),
+            "previous_date_to": start_local.isoformat(),
             "max_date_to": max_end.isoformat(),
             "metrics": metric_values,
             "last_event_at": last_event.isoformat(sep=" ") + "Z" if last_event else None,
