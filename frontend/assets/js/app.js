@@ -78,9 +78,10 @@ function renderMetrics(metrics) {
       ? (item.value === 0 && item.previous === 0 ? "без изменений" : "нет базы для сравнения")
       : `${item.delta_pct > 0 ? "+" : ""}${numberFormatter.format(item.delta_pct)}%`;
     const absoluteText = `${delta > 0 ? "+" : ""}${numberFormatter.format(delta)} ${unit}`;
+    const isNeutral = ["calls", "in_bytes", "out_bytes"].includes(key);
     const isGoodWhenDown = ["cpu_sec", "memory_peak", "memory_avg", "lock_waits", "lock_wait_sec"].includes(key);
     const trend = item.delta > 0 ? "up" : item.delta < 0 ? "down" : "flat";
-    const tone = trend === "flat" ? "neutral" : ((trend === "down") === isGoodWhenDown ? "good" : "bad");
+    const tone = isNeutral || trend === "flat" ? "neutral" : ((trend === "down") === isGoodWhenDown ? "good" : "bad");
     const card = document.createElement("article");
     card.className = "metric-card";
     card.innerHTML = `
@@ -167,6 +168,10 @@ async function loadDashboard() {
     renderTypes(data.events_by_type || []);
     setText("timeline-caption", "Количество событий по времени (UTC+3)");
     setText("period-caption", `${formatDate(data.date_from)} — ${formatDate(data.date_to)} · сравнение с предыдущим интервалом`);
+    document.getElementById("date-from").value = moscowDateTimeInput(new Date(data.date_from));
+    document.getElementById("date-to").value = moscowDateTimeInput(new Date(data.date_to));
+    document.getElementById("date-to").max = moscowDateTimeInput(new Date(data.max_date_to));
+    setText("period-limit", `Максимальное окончание: ${moscowDateTimeInput(new Date(data.max_date_to)).replace("T", " ")} (UTC+3)`);
     setConnectionStatus("ok", "ClickHouse подключён");
   } catch (error) {
     setConnectionStatus("error", "Ошибка загрузки");
