@@ -6,7 +6,7 @@ from pathlib import Path
 
 import clickhouse_connect
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -16,6 +16,13 @@ FRONTEND_DIR = PROJECT_DIR / "frontend"
 load_dotenv(BACKEND_DIR / ".env")
 
 TABLE = "NetrebinAA.tj_events_ut_v2"
+
+# SQL fragments are selected only from this allowlist.
+PERIODS = {
+    "24h": {"interval": "24 HOUR", "bucket": "toStartOfHour(timestamp)"},
+    "7d": {"interval": "7 DAY", "bucket": "toStartOfHour(timestamp)"},
+    "30d": {"interval": "30 DAY", "bucket": "toStartOfDay(timestamp)"},
+}
 
 
 def create_clickhouse_client():
@@ -27,7 +34,7 @@ def create_clickhouse_client():
         database=os.getenv("CH_DATABASE", "NetrebinAA"),
         secure=os.getenv("CH_SECURE", "false").lower() == "true",
         connect_timeout=5,
-        send_receive_timeout=15,
+        send_receive_timeout=30,
     )
 
 
@@ -46,7 +53,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="1C TJ Analytics API",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -65,13 +72,14 @@ def health():
 
 
 @app.get("/api/overview")
-def overview():
+def overview(period: str = Query(default="24h", pattern="^(24h|7d|30d)$")):
     client = app.state.ch_client
     if client is None:
         raise HTTPException(status_code=503, detail="ClickHouse is not connected")
 
+    period_config = PERIODS[period]
     try:
-        result = client.query(
+        totals_result = client.query(
             f"""
             SELECT
                 count() AS events_total,
@@ -80,11 +88,52 @@ def overview():
             FROM {TABLE}
             """
         )
-        row = result.result_rows[0]
+        totals = totals_result.result_rows[0]
+
+        types_result = client.query(
+            f"""
+            SELECT
+                event_name,
+                count() AS events
+            FROM {TABLE}
+            WHERE timestamp >= now('UTC') - INTERVAL {period_config["interval"]}
+            GROUP BY event_name
+            ORDER BY events DESC
+            LIMIT 10
+            """
+        )
+
+        timeline_result = client.query(
+            f"""
+            SELECT
+                {period_config["bucket"]} AS bucket,
+                count() AS events
+            FROM {TABLE}
+            WHERE timestamp >= now('UTC') - INTERVAL {period_config["interval"]}
+            GROUP BY bucket
+            ORDER BY bucket
+            """
+        )
+
+        last_event_at = totals[1]
         return {
-            "events_total": row[0],
-            "last_event_at": row[1].isoformat(sep=" ") if row[1] else None,
-            "connections_total": row[2],
+            "period": period,
+            "events_total": totals[0],
+            "last_event_at": (
+                last_event_at.isoformat(sep=" ") + "Z" if last_event_at else None
+            ),
+            "connections_total": totals[2],
+            "events_by_type": [
+                {"event_name": row[0] or "Не указан", "events": row[1]}
+                for row in types_result.result_rows
+            ],
+            "events_timeline": [
+                {
+                    "timestamp": row[0].isoformat(sep=" ") + "Z",
+                    "events": row[1],
+                }
+                for row in timeline_result.result_rows
+            ],
         }
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"ClickHouse query failed: {exc}") from exc
