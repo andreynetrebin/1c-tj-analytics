@@ -78,6 +78,8 @@ def overview(period: str = Query(default="24h", pattern="^(24h|7d|30d)$")):
         raise HTTPException(status_code=503, detail="ClickHouse is not connected")
 
     period_config = PERIODS[period]
+    interval = period_config["interval"]
+    bucket_expression = period_config["bucket"]
     try:
         totals_result = client.query(
             f"""
@@ -96,7 +98,7 @@ def overview(period: str = Query(default="24h", pattern="^(24h|7d|30d)$")):
                 event_name,
                 count() AS events
             FROM {TABLE}
-            WHERE timestamp >= now('UTC') - INTERVAL {period_config["interval"]}
+            WHERE timestamp >= now('UTC') - INTERVAL {interval}
             GROUP BY event_name
             ORDER BY events DESC
             LIMIT 10
@@ -106,7 +108,7 @@ def overview(period: str = Query(default="24h", pattern="^(24h|7d|30d)$")):
         timeline_result = client.query(
             f"""
             SELECT
-                {period_config["bucket"]} AS bucket,
+                {bucket_expression} AS bucket,
                 count() AS events
             FROM {TABLE}
             WHERE timestamp >= now('UTC') - INTERVAL {period_config["interval"]}
