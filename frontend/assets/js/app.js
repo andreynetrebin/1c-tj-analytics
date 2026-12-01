@@ -47,6 +47,7 @@ function renderTimeline(rows) {
   const empty = rows.length === 0;
   document.getElementById("timeline-empty").hidden = !empty;
   if (!timelineChart) return;
+  if (empty) { timelineChart.clear(); return; }
 
   const labels = rows.map((row) => {
     const date = new Date(row.timestamp);
@@ -91,6 +92,7 @@ function renderTimeline(rows) {
 function renderTypes(rows) {
   document.getElementById("types-empty").hidden = rows.length > 0;
   if (!typesChart) return;
+  if (rows.length === 0) { typesChart.clear(); return; }
 
   typesChart.setOption({
     animationDuration: 350,
