@@ -41,21 +41,50 @@
         <article class="metric-card">
           <span class="metric-label">Всего событий</span>
           <strong class="metric-value" id="events-total">—</strong>
-          <span class="metric-hint">В таблице ClickHouse</span>
+          <span class="metric-hint">За весь период в таблице</span>
         </article>
         <article class="metric-card">
           <span class="metric-label">Соединений</span>
           <strong class="metric-value" id="connections-total">—</strong>
-          <span class="metric-hint">Уникальные t_connectID</span>
+          <span class="metric-hint">Уникальные t_connectID за весь период</span>
         </article>
         <article class="metric-card">
           <span class="metric-label">Последнее событие</span>
           <strong class="metric-value metric-date" id="last-event-at">—</strong>
-          <span class="metric-hint">Время ClickHouse</span>
+          <span class="metric-hint">Время UTC, отображается в часовом поясе браузера</span>
         </article>
       </section>
 
-      <section class="panel">
+      <section class="panel charts-toolbar">
+        <div>
+          <h2>Активность событий</h2>
+          <p>Распределение и динамика поступления событий</p>
+        </div>
+        <div class="period-switch" role="group" aria-label="Период графиков">
+          <button type="button" class="period-button active" data-period="24h">24 часа</button>
+          <button type="button" class="period-button" data-period="7d">7 дней</button>
+          <button type="button" class="period-button" data-period="30d">30 дней</button>
+        </div>
+      </section>
+
+      <section class="charts-grid" aria-label="Графики событий">
+        <article class="panel chart-panel">
+          <div class="panel-heading">
+            <div><h2>Динамика событий</h2><p id="timeline-caption">Количество событий по часам</p></div>
+          </div>
+          <div class="chart" id="events-timeline" role="img" aria-label="График динамики событий"></div>
+          <p class="chart-empty" id="timeline-empty" hidden>За выбранный период событий нет</p>
+        </article>
+        <article class="panel chart-panel">
+          <div class="panel-heading">
+            <div><h2>Типы событий</h2><p>Топ-10 по количеству за выбранный период</p></div>
+          </div>
+          <div class="chart" id="events-by-type" role="img" aria-label="Распределение событий по типам"></div>
+          <p class="chart-empty" id="types-empty" hidden>За выбранный период событий нет</p>
+        </article>
+      </section>
+
+      <section class="panel system-panel">
         <div class="panel-heading">
           <div><h2>Состояние системы</h2><p>Проверка API и соединения с ClickHouse</p></div>
           <button class="refresh-button" id="refresh-button" type="button">Обновить</button>
@@ -65,7 +94,7 @@
         <p class="error-message" id="error-message" role="status"></p>
       </section>
 
-      <footer class="page-footer">1C TJ Analytics <span>·</span> Начальная версия</footer>
+      <footer class="page-footer">1C TJ Analytics <span>·</span> Обзор · версия 0.2</footer>
     </main>
   </div>
 </body>
