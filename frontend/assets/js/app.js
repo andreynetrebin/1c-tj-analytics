@@ -167,7 +167,7 @@ async function loadDashboard() {
     renderTimeline(data.events_timeline || []);
     renderTypes(data.events_by_type || []);
     setText("timeline-caption", "Количество событий по времени (UTC+3)");
-    setText("period-caption", `${formatDate(data.date_from)} — ${formatDate(data.date_to)} · сравнение с предыдущим интервалом`);
+    setText("period-caption", `Выбранный: ${formatDate(data.date_from)} — ${formatDate(data.date_to)} · сравниваемый: ${formatDate(data.previous_date_from)} — ${formatDate(data.previous_date_to)}`);
     document.getElementById("date-from").value = moscowDateTimeInput(new Date(data.date_from));
     document.getElementById("date-to").value = moscowDateTimeInput(new Date(data.date_to));
     document.getElementById("date-to").max = moscowDateTimeInput(new Date(data.max_date_to));
