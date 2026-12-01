@@ -30,55 +30,47 @@
         <div>
           <p class="eyebrow">МОНИТОРИНГ</p>
           <h1>Общая аналитика</h1>
-          <p class="subtitle">Сводная информация по загруженным событиям технологического журнала</p>
+          <p class="subtitle">Ресурсные показатели и ожидания блокировок · время UTC+3</p>
         </div>
         <div class="connection-status" id="connection-status" data-state="checking">
           <span class="status-dot"></span><span>Проверка подключения…</span>
         </div>
       </header>
 
-      <section class="metrics-grid" aria-label="Основные показатели">
-        <article class="metric-card">
-          <span class="metric-label">Всего событий</span>
-          <strong class="metric-value" id="events-total">—</strong>
-          <span class="metric-hint">За весь период в таблице</span>
-        </article>
-        <article class="metric-card">
-          <span class="metric-label">Соединений</span>
-          <strong class="metric-value" id="connections-total">—</strong>
-          <span class="metric-hint">Уникальные t_connectID за весь период</span>
-        </article>
-        <article class="metric-card">
-          <span class="metric-label">Последнее событие</span>
-          <strong class="metric-value metric-date" id="last-event-at">—</strong>
-          <span class="metric-hint">Время UTC, отображается в часовом поясе браузера</span>
-        </article>
+      <section class="panel period-panel" aria-label="Период анализа">
+        <div class="period-panel-heading">
+          <div><h2>Период анализа</h2><p id="period-caption">Сравнение с предыдущим интервалом такой же длительности</p></div>
+          <div class="period-switch" role="group" aria-label="Быстрый выбор периода">
+            <button type="button" class="period-button" data-period="1h">1 час</button>
+            <button type="button" class="period-button active" data-period="24h">24 часа</button>
+            <button type="button" class="period-button" data-period="7d">7 дней</button>
+            <button type="button" class="period-button" data-period="30d">30 дней</button>
+          </div>
+        </div>
+        <div class="custom-period">
+          <label>Начало периода <input type="datetime-local" id="date-from"></label>
+          <label>Окончание периода <input type="datetime-local" id="date-to"></label>
+          <button type="button" class="apply-period-button" id="apply-period">Применить</button>
+          <span class="period-limit" id="period-limit">Данные доступны по завершённый час (UTC+3)</span>
+        </div>
+        <p class="period-error" id="period-error" role="alert"></p>
       </section>
 
-      <section class="panel charts-toolbar">
-        <div>
-          <h2>Активность событий</h2>
-          <p>Распределение и динамика поступления событий</p>
-        </div>
-        <div class="period-switch" role="group" aria-label="Период графиков">
-          <button type="button" class="period-button active" data-period="24h">24 часа</button>
-          <button type="button" class="period-button" data-period="7d">7 дней</button>
-          <button type="button" class="period-button" data-period="30d">30 дней</button>
-        </div>
+      <section class="metrics-grid" id="metrics-grid" aria-label="Основные показатели">
+        <article class="metric-card"><span class="metric-label">Загрузка показателей…</span></article>
       </section>
 
+      <section class="charts-toolbar">
+        <div><h2>Активность событий</h2><p>Динамика и распределение за выбранный период</p></div>
+      </section>
       <section class="charts-grid" aria-label="Графики событий">
         <article class="panel chart-panel">
-          <div class="panel-heading">
-            <div><h2>Динамика событий</h2><p id="timeline-caption">Количество событий по часам</p></div>
-          </div>
+          <div class="panel-heading"><div><h2>Динамика событий</h2><p id="timeline-caption">Количество событий по часам</p></div></div>
           <div class="chart" id="events-timeline" role="img" aria-label="График динамики событий"></div>
           <p class="chart-empty" id="timeline-empty" hidden>За выбранный период событий нет</p>
         </article>
         <article class="panel chart-panel">
-          <div class="panel-heading">
-            <div><h2>Типы событий</h2><p>Топ-10 по количеству за выбранный период</p></div>
-          </div>
+          <div class="panel-heading"><div><h2>Типы событий</h2><p>Топ-10 по количеству за выбранный период</p></div></div>
           <div class="chart" id="events-by-type" role="img" aria-label="Распределение событий по типам"></div>
           <p class="chart-empty" id="types-empty" hidden>За выбранный период событий нет</p>
         </article>
@@ -93,8 +85,7 @@
         <div class="system-row"><span>ClickHouse</span><strong id="clickhouse-state">Проверка…</strong></div>
         <p class="error-message" id="error-message" role="status"></p>
       </section>
-
-      <footer class="page-footer">1C TJ Analytics <span>·</span> Обзор · версия 0.2</footer>
+      <footer class="page-footer">1C TJ Analytics <span>·</span> Обзор · версия 0.3</footer>
     </main>
   </div>
 </body>
