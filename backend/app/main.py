@@ -10,9 +10,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-FRONTEND_DIR = BASE_DIR.parent / "frontend"
-load_dotenv(BASE_DIR / ".env")
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+PROJECT_DIR = BACKEND_DIR.parent
+FRONTEND_DIR = PROJECT_DIR / "frontend"
+load_dotenv(BACKEND_DIR / ".env")
 
 TABLE = "NetrebinAA.tj_events_ut_v2"
 
