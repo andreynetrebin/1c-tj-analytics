@@ -1,6 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let page = 0, totalRows = 0, pageSize = 50, filtersLoaded = false;
+  let selectedRequestId = null, actionRequest = 0;
+
   function localInputValue(date) {
     const shifted = new Date(date.getTime() + 3 * 60 * 60 * 1000);
     return shifted.toISOString().slice(0, 16);
@@ -30,16 +32,26 @@
     el.dataset.state = state;
     el.querySelector("span:last-child").textContent = label;
   }
-  function addOptions(id, values) {
+  function addOptions(id, values, placeholder) {
     const select = $(id); select.innerHTML = "";
+    if (!select.multiple) {
+      const empty = document.createElement("option"); empty.value = ""; empty.textContent = placeholder || "Все";
+      select.appendChild(empty);
+    }
     values.forEach((value) => {
       const option = document.createElement("option"); option.value = value; option.textContent = value; select.appendChild(option);
     });
   }
-  async function loadFilters() {
-    const response = await fetch("/api/wms/filters", { cache: "no-store" });
+  async function fetchFilters(methods = []) {
+    const params = new URLSearchParams();
+    addMulti(params, "method", methods);
+    const response = await fetch("/api/wms/filters?" + params.toString(), {cache:"no-store"});
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || "Не удалось загрузить фильтры WMS");
+    return data;
+  }
+  async function loadFilters() {
+    const data = await fetchFilters();
     addOptions("wms-method", data.methods || []);
     addOptions("wms-device", data.devices || []);
     addOptions("wms-action", data.actions || []);
@@ -48,9 +60,22 @@
     $("wms-date-from").value = localInputValue(new Date(now.getTime() - 86400000));
     filtersLoaded = true;
   }
+  async function refreshActions() {
+    const request = ++actionRequest;
+    const methods = selectedValues("wms-method");
+    const previous = new Set(selectedValues("wms-action"));
+    const data = await fetchFilters(methods);
+    if (request !== actionRequest) return;
+    addOptions("wms-action", data.actions || []);
+    Array.from($("wms-action").options).forEach((option) => { option.selected = previous.has(option.value); });
+    $("wms-action").disabled = !(data.actions || []).length;
+    $("wms-action-hint").textContent = methods.length
+      ? "Действия для выбранного метода"
+      : "Действия для всех методов";
+  }
   function renderSummary(data) {
     const defs = [["total_pairs","Всего строк","шт."],["ok_pairs","Успешные пары","шт."],["no_response","Без ответа","шт."],["no_request","Без запроса","шт."],["avg_ms","Среднее время","мс"],["p95_ms","P95","мс"],["max_ms","Максимум","мс"]];
-    const formatter = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
+    const formatter = new Intl.NumberFormat("ru-RU", {maximumFractionDigits:1});
     const grid = $("wms-summary"); grid.innerHTML = "";
     defs.forEach(([key,label,unit]) => {
       const card = document.createElement("article"); card.className = "metric-card";
@@ -75,6 +100,12 @@
       tr.appendChild(td); body.appendChild(tr);
     } else rows.forEach((item) => {
       const tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      tr.classList.toggle("selected", String(item.request_id) === String(selectedRequestId));
+      tr.addEventListener("click", () => loadDetail(item.request_id, tr));
+      tr.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); loadDetail(item.request_id, tr); }
+      });
       appendCell(tr,item.request_id); appendCell(tr,item.method); appendCell(tr,item.device); appendCell(tr,item.action);
       appendCell(tr,formatTimestamp(item.request_ts)); appendCell(tr,item.processing_ms);
       const statusCell = document.createElement("td"), badge = document.createElement("span");
@@ -83,9 +114,9 @@
       badge.className = "wms-status " + pair[1]; badge.textContent = pair[0]; statusCell.appendChild(badge); tr.appendChild(statusCell);
       appendCell(tr,item.user_name);
       const actionCell = document.createElement("td"), button = document.createElement("button");
-      button.type = "button"; button.className = "wms-detail-button"; button.textContent = "JSON";
-      button.addEventListener("click",() => loadDetail(item.request_id)); actionCell.appendChild(button); tr.appendChild(actionCell);
-      body.appendChild(tr);
+      button.type = "button"; button.className = "wms-detail-button"; button.textContent = "Открыть";
+      button.addEventListener("click",(event) => {event.stopPropagation();loadDetail(item.request_id,tr);});
+      actionCell.appendChild(button); tr.appendChild(actionCell); body.appendChild(tr);
     });
     const first = totalRows ? page * pageSize + 1 : 0, last = Math.min((page + 1) * pageSize,totalRows);
     $("wms-page-info").textContent = first + "–" + last + " из " + totalRows.toLocaleString("ru-RU");
@@ -107,20 +138,25 @@
     setStatus("checking","Загрузка данных…"); $("wms-error").textContent = "";
     try {
       if (!filtersLoaded) await loadFilters();
-      await Promise.all([loadSummary(buildParams(false)),loadPairs(buildParams(true))]);
+      const params = buildParams(false);
+      const tableParams = buildParams(true);
+      await Promise.all([loadSummary(params),loadPairs(tableParams)]);
       setStatus("ok","ClickHouse подключён");
     } catch (error) { setStatus("error","Ошибка загрузки"); $("wms-error").textContent = error.message; }
   }
-  async function loadDetail(requestId) {
+  async function loadDetail(requestId, row) {
+    selectedRequestId = requestId;
+    $("wms-pairs-body").querySelectorAll("tr").forEach((tr) => tr.classList.remove("selected"));
+    if (row) row.classList.add("selected");
     const panel = $("wms-detail"); panel.hidden = false;
     $("wms-detail-title").textContent = "Запрос №" + requestId;
     $("wms-request-json").textContent = "Загрузка…"; $("wms-response-json").textContent = "Загрузка…";
     try {
       const response = await fetch("/api/wms/pairs/" + encodeURIComponent(requestId),{cache:"no-store"});
       const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Не удалось загрузить JSON");
+      if (String(selectedRequestId) !== String(requestId)) return;
       $("wms-request-json").textContent = prettyJson(data.request_body_json);
       $("wms-response-json").textContent = prettyJson(data.response_body_json);
-      panel.scrollIntoView({behavior:"smooth",block:"start"});
     } catch(error) { $("wms-request-json").textContent = error.message; $("wms-response-json").textContent = "—"; }
   }
   function prettyJson(value) {
@@ -137,11 +173,17 @@
     document.querySelectorAll(".navigation .nav-link[data-view]").forEach((link) => link.addEventListener("click",(event) => {
       event.preventDefault(); activateView(link.dataset.view);
     }));
+    $("wms-method").addEventListener("change", async () => {
+      $("wms-action").innerHTML = ""; page = 0;
+      try { await refreshActions(); } catch(error) { $("wms-error").textContent = error.message; }
+    });
     $("wms-apply").addEventListener("click",() => {page=0;loadDashboard();});
-    $("wms-reset").addEventListener("click",() => {
+    $("wms-reset").addEventListener("click",async () => {
       ["wms-method","wms-device","wms-action"].forEach((id) => Array.from($(id).options).forEach((option) => {option.selected=false;}));
       ["wms-status","wms-min-ms","wms-request-id","wms-search","wms-body-search"].forEach((id) => {$(id).value="";});
-      page=0;loadDashboard();
+      page=0;
+      try { await refreshActions(); } catch(error) { $("wms-error").textContent = error.message; }
+      loadDashboard();
     });
     $("wms-page-size").addEventListener("change",(event) => {pageSize=Number(event.target.value);page=0;loadDashboard();});
     $("wms-prev").addEventListener("click",() => {if(page>0){page-=1;loadDashboard();}});
