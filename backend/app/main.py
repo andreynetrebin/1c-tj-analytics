@@ -224,6 +224,237 @@ def overview(
         raise HTTPException(status_code=503, detail=f"ClickHouse query failed: {exc}") from exc
 
 
+
+# WMS / ТСД data is published by the separate parsing_journal_events_wms pipeline.
+WMS_PAIRS_TABLE = "log_1c.jr_events_wms_pairs"
+WMS_ERRORS_TABLE = "log_1c.jr_events_wms_errors"
+
+
+def _wms_datetime(value: str | None, field_name: str):
+    if not value:
+        return None
+    parsed = parse_local_datetime(value)
+    return parsed.astimezone(timezone.utc)
+
+
+def _wms_filters(params: dict, method=None, device=None, action=None):
+    clauses = []
+    for field, values in (("method", method), ("device", device), ("action", action)):
+        if values:
+            keys = []
+            for index, value in enumerate(values):
+                key = f"{field}_{index}"
+                params[key] = value
+                keys.append("{" + key + ":String}")
+            clauses.append(f"{field} IN ({', '.join(keys)})")
+    return clauses
+
+
+@app.get("/api/wms/filters")
+def wms_filters():
+    client = app.state.ch_client
+    if client is None:
+        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
+    try:
+        methods = client.query(
+            f"SELECT DISTINCT method FROM {WMS_PAIRS_TABLE} WHERE method != '' ORDER BY method"
+        ).result_rows
+        devices = client.query(
+            f"SELECT DISTINCT device FROM {WMS_PAIRS_TABLE} WHERE device != '' ORDER BY device"
+        ).result_rows
+        actions = client.query(
+            f"SELECT DISTINCT action FROM {WMS_PAIRS_TABLE} WHERE action != '' ORDER BY action"
+        ).result_rows
+        bounds = client.query(
+            f"SELECT min(request_ts), max(request_ts) FROM {WMS_PAIRS_TABLE}"
+        ).result_rows[0]
+        return {
+            "methods": [row[0] for row in methods if row[0]],
+            "devices": [row[0] for row in devices if row[0]],
+            "actions": [row[0] for row in actions if row[0]],
+            "min_request_ts": bounds[0].isoformat(sep=" ") if bounds[0] else None,
+            "max_request_ts": bounds[1].isoformat(sep=" ") if bounds[1] else None,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"WMS ClickHouse query failed: {exc}") from exc
+
+
+@app.get("/api/wms/summary")
+def wms_summary(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    method: list[str] | None = Query(default=None),
+    device: list[str] | None = Query(default=None),
+    action: list[str] | None = Query(default=None),
+):
+    client = app.state.ch_client
+    if client is None:
+        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
+    params = {}
+    clauses = _wms_filters(params, method, device, action)
+    start_dt = _wms_datetime(date_from, "date_from")
+    end_dt = _wms_datetime(date_to, "date_to")
+    if start_dt:
+        clauses.append("request_ts >= {date_from:DateTime64(6)}")
+        params["date_from"] = start_dt
+    if end_dt:
+        clauses.append("request_ts < {date_to:DateTime64(6)}")
+        params["date_to"] = end_dt
+    where_sql = "WHERE " + " AND ".join(clauses) if clauses else ""
+    try:
+        row = client.query(
+            f"""
+            SELECT
+                count() AS total_pairs,
+                countIf(pair_status = 'ok') AS ok_pairs,
+                countIf(pair_status = 'no_response') AS no_response,
+                countIf(pair_status = 'no_request') AS no_request,
+                round(avgIf(processing_ms, pair_status = 'ok'), 1) AS avg_ms,
+                quantileIf(0.95)(processing_ms, pair_status = 'ok') AS p95_ms,
+                maxIf(processing_ms, pair_status = 'ok') AS max_ms
+            FROM {WMS_PAIRS_TABLE}
+            {where_sql}
+            """,
+            parameters=params,
+        ).result_rows[0]
+        return {
+            "total_pairs": row[0] or 0,
+            "ok_pairs": row[1] or 0,
+            "no_response": row[2] or 0,
+            "no_request": row[3] or 0,
+            "avg_ms": row[4] or 0,
+            "p95_ms": row[5] or 0,
+            "max_ms": row[6] or 0,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"WMS summary query failed: {exc}") from exc
+
+
+@app.get("/api/wms/pairs")
+def wms_pairs(
+    start: int = Query(0, ge=0),
+    length: int = Query(50, ge=1, le=500),
+    search: str = Query(""),
+    date_from: str | None = None,
+    date_to: str | None = None,
+    method: list[str] | None = Query(default=None),
+    device: list[str] | None = Query(default=None),
+    action: list[str] | None = Query(default=None),
+    pair_status: str | None = None,
+    min_ms: int | None = Query(None, ge=0),
+    request_id: int | None = None,
+    body_search: str | None = Query(None, max_length=300),
+    order_by: str = Query("request_ts", pattern="^(request_ts|processing_ms|request_id|method|device|pair_status)$"),
+    order_dir: str = Query("desc", pattern="^(asc|desc)$"),
+):
+    client = app.state.ch_client
+    if client is None:
+        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
+    params = {"limit": length, "offset": start}
+    clauses = _wms_filters(params, method, device, action)
+    start_dt = _wms_datetime(date_from, "date_from")
+    end_dt = _wms_datetime(date_to, "date_to")
+    if start_dt:
+        clauses.append("request_ts >= {date_from:DateTime64(6)}")
+        params["date_from"] = start_dt
+    if end_dt:
+        clauses.append("request_ts < {date_to:DateTime64(6)}")
+        params["date_to"] = end_dt
+    if pair_status:
+        clauses.append("pair_status = {pair_status:String}")
+        params["pair_status"] = pair_status
+    if min_ms is not None:
+        clauses.append("processing_ms >= {min_ms:Int32}")
+        params["min_ms"] = min_ms
+    if request_id is not None:
+        clauses.append("request_id = {request_id:Int64}")
+        params["request_id"] = request_id
+    if body_search:
+        clauses.append(
+            "(positionCaseInsensitiveUTF8(ifNull(request_body_json, ''), {body_search:String}) > 0 "
+            "OR positionCaseInsensitiveUTF8(ifNull(response_body_json, ''), {body_search:String}) > 0)"
+        )
+        params["body_search"] = body_search
+    if search:
+        clauses.append(
+            "(positionCaseInsensitiveUTF8(toString(ifNull(request_id, 0)), {search:String}) > 0 "
+            "OR positionCaseInsensitiveUTF8(ifNull(method, ''), {search:String}) > 0 "
+            "OR positionCaseInsensitiveUTF8(ifNull(device, ''), {search:String}) > 0 "
+            "OR positionCaseInsensitiveUTF8(ifNull(terminal, ''), {search:String}) > 0 "
+            "OR positionCaseInsensitiveUTF8(ifNull(user_name, ''), {search:String}) > 0 "
+            "OR positionCaseInsensitiveUTF8(ifNull(action, ''), {search:String}) > 0)"
+        )
+        params["search"] = search
+    where_sql = "WHERE " + " AND ".join(clauses) if clauses else ""
+    order_sql = f"{order_by} {order_dir.upper()}"
+    try:
+        total = client.query(
+            f"SELECT count() FROM {WMS_PAIRS_TABLE} {where_sql}",
+            parameters={k: v for k, v in params.items() if k not in ("limit", "offset")},
+        ).result_rows[0][0]
+        rows = client.query(
+            f"""
+            SELECT
+                request_id, method, device, terminal, action,
+                request_ts, response_ts, processing_ms, elapsed_ms,
+                pair_status, user_name, session_id, connection_id
+            FROM {WMS_PAIRS_TABLE}
+            {where_sql}
+            ORDER BY {order_sql}
+            LIMIT {{limit:UInt32}} OFFSET {{offset:UInt64}}
+            """,
+            parameters=params,
+        ).result_rows
+        columns = [
+            "request_id", "method", "device", "terminal", "action",
+            "request_ts", "response_ts", "processing_ms", "elapsed_ms",
+            "pair_status", "user_name", "session_id", "connection_id",
+        ]
+        data = []
+        for values in rows:
+            item = dict(zip(columns, values))
+            for key in ("request_ts", "response_ts"):
+                if item[key] is not None:
+                    item[key] = item[key].isoformat(sep=" ")
+            data.append(item)
+        return {"recordsTotal": total, "recordsFiltered": total, "data": data}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"WMS pairs query failed: {exc}") from exc
+
+
+@app.get("/api/wms/pairs/{request_id}")
+def wms_pair_detail(request_id: int):
+    client = app.state.ch_client
+    if client is None:
+        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
+    try:
+        rows = client.query(
+            f"""
+            SELECT request_id, request_body_json, response_body_json,
+                   request_file, response_file, pair_status
+            FROM {WMS_PAIRS_TABLE}
+            WHERE request_id = {{request_id:Int64}}
+            LIMIT 1
+            """,
+            parameters={"request_id": request_id},
+        ).result_rows
+        if not rows:
+            raise HTTPException(status_code=404, detail="Пара запрос–ответ не найдена")
+        row = rows[0]
+        return {
+            "request_id": row[0],
+            "request_body_json": row[1],
+            "response_body_json": row[2],
+            "request_file": row[3],
+            "response_file": row[4],
+            "pair_status": row[5],
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"WMS pair detail query failed: {exc}") from exc
+
+
 @app.get("/")
 def index():
     return FileResponse(FRONTEND_DIR / "index.html")
