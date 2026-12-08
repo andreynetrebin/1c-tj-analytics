@@ -251,19 +251,26 @@ def _wms_filters(params: dict, method=None, device=None, action=None):
 
 
 @app.get("/api/wms/filters")
-def wms_filters():
+def wms_filters(method: list[str] | None = Query(default=None)):
     client = app.state.ch_client
     if client is None:
         raise HTTPException(status_code=503, detail="ClickHouse is not connected")
     try:
         methods = client.query(
-            f"SELECT DISTINCT method FROM {WMS_PAIRS_TABLE} WHERE method != '' ORDER BY method"
+            f"SELECT DISTINCT method FROM {WMS_PAIRS_TABLE} "
+            "WHERE ifNull(method, '') != '' ORDER BY method"
         ).result_rows
         devices = client.query(
-            f"SELECT DISTINCT device FROM {WMS_PAIRS_TABLE} WHERE device != '' ORDER BY device"
+            f"SELECT DISTINCT device FROM {WMS_PAIRS_TABLE} "
+            "WHERE ifNull(device, '') != '' ORDER BY device"
         ).result_rows
+        method_params = {}
+        method_clauses = _wms_filters(method_params, method=method)
+        action_where = ("WHERE " + " AND ".join(method_clauses) + " AND ifNull(action, '') != ''"
+                        if method_clauses else "WHERE ifNull(action, '') != ''")
         actions = client.query(
-            f"SELECT DISTINCT action FROM {WMS_PAIRS_TABLE} WHERE action != '' ORDER BY action"
+            f"SELECT DISTINCT action FROM {WMS_PAIRS_TABLE} {action_where} ORDER BY action",
+            parameters=method_params,
         ).result_rows
         bounds = client.query(
             f"SELECT min(request_ts), max(request_ts) FROM {WMS_PAIRS_TABLE}"
