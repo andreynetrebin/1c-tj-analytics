@@ -126,3 +126,61 @@ h1 { margin: 0; color: #f8fafc; font-size: clamp(25px, 3vw, 34px); font-weight: 
 @media (max-width: 390px) { .metrics-grid { grid-template-columns: 1fr; } }
 
 .period-panel-heading p#period-caption { white-space: pre-line; line-height: 1.65; }
+
+
+/* WMS events workspace */
+[hidden] { display: none !important; }
+.navigation .nav-link[data-view="wms"] { margin-top: 4px; }
+.wms-filter-panel { margin-bottom: 18px; }
+.wms-filter-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; }
+.wms-filter-heading h2, .wms-table-panel h2, .wms-detail-panel h2 { margin:0; color:#f1f5f9; font-size:15px; }
+.wms-filter-heading p, .wms-table-panel .panel-heading p, .wms-detail-panel .panel-heading p { margin:6px 0 0; color:#94a3b8; font-size:11px; }
+.wms-filters-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; align-items:end; }
+.wms-filters-grid label, .wms-table-tools label { display:grid; gap:6px; color:#94a3b8; font-size:11px; min-width:0; }
+.wms-filters-grid input, .wms-filters-grid select, .wms-table-tools select {
+  width:100%; min-width:0; min-height:36px; padding:7px 9px; border:1px solid #334155; border-radius:7px;
+  background:#0d1728; color:#e5e7eb; color-scheme:dark; font:inherit; font-size:12px;
+}
+.wms-filters-grid select[multiple] { min-height:76px; }
+.wms-search-field { grid-column:span 2; }
+.wms-filter-actions { display:flex; align-items:end; }
+.wms-summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px; }
+.wms-summary-grid .metric-card { min-height:125px; }
+.wms-summary-grid .metric-value { margin-top:12px; }
+.wms-table-panel { margin-bottom:18px; }
+.wms-table-tools { display:flex; align-items:center; gap:10px; }
+.table-scroll { width:100%; overflow:auto; margin-top:16px; }
+.wms-table { width:100%; border-collapse:collapse; min-width:1050px; font-size:11px; }
+.wms-table th { padding:11px 10px; color:#94a3b8; text-align:left; font-weight:600; background:#0d1728; border-bottom:1px solid #334155; white-space:nowrap; }
+.wms-table td { padding:11px 10px; color:#d5deeb; border-bottom:1px solid #263449; white-space:nowrap; }
+.wms-table tbody tr:hover { background:#172338; }
+.wms-empty { text-align:center !important; padding:28px !important; color:#94a3b8 !important; }
+.wms-status { display:inline-block; padding:4px 8px; border-radius:20px; font-size:10px; }
+.wms-status.ok { color:#86efac; background:rgba(34,197,94,.12); }
+.wms-status.warning { color:#fcd34d; background:rgba(245,158,11,.12); }
+.wms-status.danger { color:#fca5a5; background:rgba(239,68,68,.12); }
+.wms-status.neutral { color:#cbd5e1; background:rgba(148,163,184,.12); }
+.wms-detail-button { padding:5px 9px; border:1px solid #3b82f6; border-radius:6px; background:transparent; color:#93c5fd; font:inherit; cursor:pointer; }
+.wms-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; color:#94a3b8; font-size:11px; }
+.wms-pagination > div { display:flex; gap:8px; }
+.wms-pagination button:disabled { opacity:.4; cursor:not-allowed; }
+.wms-detail-panel { margin-bottom:20px; }
+.wms-json-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px; }
+.wms-json-grid h3 { margin:0 0 8px; color:#cbd5e1; font-size:12px; }
+.wms-json-grid pre { max-height:560px; min-height:150px; overflow:auto; padding:14px; border:1px solid #263449; border-radius:8px; background:#091321; color:#cbd5e1; font-size:11px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:1100px) {
+  .wms-filters-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .wms-summary-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:720px) {
+  .wms-filters-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .wms-summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .wms-json-grid { grid-template-columns:1fr; }
+  .wms-search-field { grid-column:span 2; }
+  .wms-filter-heading { align-items:flex-start; }
+}
+@media (max-width:430px) {
+  .wms-filters-grid, .wms-summary-grid { grid-template-columns:1fr; }
+  .wms-search-field { grid-column:span 1; }
+  .wms-pagination { align-items:flex-start; flex-direction:column; }
+}
