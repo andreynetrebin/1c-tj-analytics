@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let page = 0, totalRows = 0, pageSize = 50, filtersLoaded = false;
-  let selectedRequestId = null, actionRequest = 0;
+  let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;
 
   function localInputValue(date) {
     const shifted = new Date(date.getTime() + 3 * 60 * 60 * 1000);
@@ -66,12 +66,22 @@
     const previous = new Set(selectedValues("wms-action"));
     const data = await fetchFilters(methods);
     if (request !== actionRequest) return;
+    const available = new Set(data.actions || []);
     addOptions("wms-action", data.actions || []);
-    Array.from($("wms-action").options).forEach((option) => { option.selected = previous.has(option.value); });
-    $("wms-action").disabled = !(data.actions || []).length;
+    Array.from($("wms-action").options).forEach((option) => {
+      option.selected = previous.has(option.value) && available.has(option.value);
+    });
+    $("wms-action").disabled = !available.size;
     $("wms-action-hint").textContent = methods.length
-      ? "Действия для выбранного метода"
+      ? "Действия только для выбранных методов"
       : "Действия для всех методов";
+  }
+  function scheduleDashboard(delay = 250) {
+    window.clearTimeout(dashboardTimer);
+    dashboardTimer = window.setTimeout(() => {
+      page = 0;
+      loadDashboard();
+    }, delay);
   }
   function renderSummary(data) {
     const defs = [["total_pairs","Всего строк","шт."],["ok_pairs","Успешные пары","шт."],["no_response","Без ответа","шт."],["no_request","Без запроса","шт."],["avg_ms","Среднее время","мс"],["p95_ms","P95","мс"],["max_ms","Максимум","мс"]];
@@ -174,8 +184,17 @@
       event.preventDefault(); activateView(link.dataset.view);
     }));
     $("wms-method").addEventListener("change", async () => {
-      $("wms-action").innerHTML = ""; page = 0;
-      try { await refreshActions(); } catch(error) { $("wms-error").textContent = error.message; }
+      try {
+        await refreshActions();
+        scheduleDashboard();
+      } catch(error) {
+        $("wms-error").textContent = error.message;
+      }
+    });
+    ["wms-action","wms-device","wms-status","wms-date-from","wms-date-to","wms-min-ms","wms-request-id"]
+      .forEach((id) => $(id).addEventListener("change", () => scheduleDashboard()));
+    ["wms-search","wms-body-search"].forEach((id) => {
+      $(id).addEventListener("input", () => scheduleDashboard(450));
     });
     $("wms-apply").addEventListener("click",() => {page=0;loadDashboard();});
     $("wms-reset").addEventListener("click",async () => {
