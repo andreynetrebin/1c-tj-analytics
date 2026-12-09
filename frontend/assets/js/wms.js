@@ -8,6 +8,31 @@
     const shifted = new Date(date.getTime() + 3 * 60 * 60 * 1000);
     return shifted.toISOString().slice(0, 16);
   }
+  function setPeriod(period, reload = true) {
+    const now = new Date();
+    let from;
+    if (period === "today") {
+      const moscowNow = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+      from = new Date(Date.UTC(moscowNow.getUTCFullYear(), moscowNow.getUTCMonth(), moscowNow.getUTCDate()) - 3 * 60 * 60 * 1000);
+    } else {
+      const hours = period === "3h" ? 3 : period === "7d" ? 168 : period === "14d" ? 336 : 24;
+      from = new Date(now.getTime() - hours * 60 * 60 * 1000);
+    }
+    $("wms-date-from").value = localInputValue(from);
+    $("wms-date-to").value = localInputValue(now);
+    document.querySelectorAll(".wms-period-presets [data-period]").forEach((button) => {
+      const active = button.dataset.period === period;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (reload) scheduleDashboard(0);
+  }
+  function markCustomPeriod() {
+    document.querySelectorAll(".wms-period-presets [data-period]").forEach((button) => {
+      button.classList.remove("active");
+      button.setAttribute("aria-pressed", "false");
+    });
+  }
   function selectedValues(id) {
     return Array.from($(id).selectedOptions).map((option) => option.value).filter(Boolean);
   }
@@ -34,6 +59,17 @@
     el.dataset.state = state;
     el.querySelector("span:last-child").textContent = label;
   }
+  function updateFreshness(latestTimestamp) {
+    const format = (value) => {
+      if (!value) return "—";
+      const date = new Date(String(value).replace(" ", "T") + (String(value).endsWith("Z") ? "" : "+03:00"));
+      return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat("ru-RU", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"
+      }).format(date);
+    };
+    $("wms-data-updated").textContent = "Последнее событие: " + format(latestTimestamp);
+    $("wms-data-checked").textContent = "Проверка: " + format(new Date().toISOString());
+  }
   function addOptions(id, values, placeholder) {
     const select = $(id); select.innerHTML = "";
     if (!select.multiple) {
@@ -57,9 +93,7 @@
     addOptions("wms-method", data.methods || []);
     addOptions("wms-device", data.devices || []);
     addOptions("wms-action", data.actions || []);
-    const now = new Date();
-    $("wms-date-to").value = localInputValue(now);
-    $("wms-date-from").value = localInputValue(new Date(now.getTime() - 86400000));
+    setPeriod("24h", false);
     filtersLoaded = true;
   }
   async function refreshActions() {
@@ -143,6 +177,7 @@
     const response = await fetch("/api/wms/summary?" + params.toString(),{cache:"no-store"});
     const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Ошибка загрузки сводки WMS");
     renderSummary(data);
+    updateFreshness(data.latest_data_ts);
   }
   async function loadPairs(params) {
     const response = await fetch("/api/wms/pairs?" + params.toString(),{cache:"no-store"});
@@ -205,7 +240,14 @@
         $("wms-error").textContent = error.message;
       }
     });
-    ["wms-action","wms-device","wms-status","wms-date-from","wms-date-to","wms-min-ms","wms-request-id"]
+    document.querySelectorAll(".wms-period-presets [data-period]").forEach((button) => {
+      button.addEventListener("click", () => setPeriod(button.dataset.period));
+    });
+    ["wms-date-from","wms-date-to"].forEach((id) => $(id).addEventListener("change", () => {
+      markCustomPeriod();
+      scheduleDashboard();
+    }));
+    ["wms-action","wms-device","wms-status","wms-min-ms","wms-request-id"]
       .forEach((id) => $(id).addEventListener("change", () => scheduleDashboard()));
     ["wms-search","wms-body-search"].forEach((id) => {
       $(id).addEventListener("input", () => scheduleDashboard(450));
@@ -214,6 +256,7 @@
     $("wms-reset").addEventListener("click",async () => {
       ["wms-method","wms-device","wms-action"].forEach((id) => Array.from($(id).options).forEach((option) => {option.selected=false;}));
       ["wms-status","wms-min-ms","wms-request-id","wms-search","wms-body-search"].forEach((id) => {$(id).value="";});
+      setPeriod("24h", false);
       page=0;
       try { await refreshActions(); } catch(error) { $("wms-error").textContent = error.message; }
       loadDashboard();
