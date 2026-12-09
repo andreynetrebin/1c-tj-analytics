@@ -22,8 +22,14 @@
             <h1>События ТСД</h1>
             <p class="subtitle">Запросы, ответы и производительность терминалов</p>
           </div>
-          <div class="connection-status" id="wms-connection-status" data-state="checking">
-            <span class="status-dot"></span><span>Загрузка данных…</span>
+          <div class="wms-status-group">
+            <div class="connection-status" id="wms-connection-status" data-state="checking">
+              <span class="status-dot"></span><span>Загрузка данных…</span>
+            </div>
+            <div class="wms-data-freshness">
+              <span id="wms-data-updated">Последнее событие: —</span>
+              <span id="wms-data-checked">Проверка: —</span>
+            </div>
           </div>
         </header>
 
@@ -32,6 +38,14 @@
             <button type="button" class="refresh-button" id="wms-reset">Сбросить</button>
           </div>
           <div class="wms-filters-grid">
+            <div class="wms-period-presets" role="group" aria-label="Быстрый выбор периода">
+              <span>Период:</span>
+              <button type="button" data-period="24h" class="active" aria-pressed="true">24 часа</button>
+              <button type="button" data-period="today" aria-pressed="false">Сегодня</button>
+              <button type="button" data-period="3h" aria-pressed="false">3 часа</button>
+              <button type="button" data-period="7d" aria-pressed="false">7 дней</button>
+              <button type="button" data-period="14d" aria-pressed="false">14 дней</button>
+            </div>
             <label>Начало периода<input type="datetime-local" id="wms-date-from"></label>
             <label>Окончание периода<input type="datetime-local" id="wms-date-to"></label>
             <label>Метод<select id="wms-method" multiple></select></label>
