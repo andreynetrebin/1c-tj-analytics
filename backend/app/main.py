@@ -473,6 +473,11 @@ def overview_page():
 
 
 @app.get("/wms", include_in_schema=False)
+def legacy_wms_page():
+    return RedirectResponse(url="/wms_tsd", status_code=308)
+
+
+@app.get("/wms_tsd", include_in_schema=False)
 def wms_page():
     return FileResponse(FRONTEND_DIR / "wms.html")
 
@@ -490,9 +495,6 @@ def section_page(section: str):
         raise HTTPException(status_code=404, detail="Страница не найдена")
     template = (FRONTEND_DIR / "placeholder.html").read_text(encoding="utf-8")
     page = template.replace("{{TITLE}}", PAGE_TITLES[section])
-    page = page.replace("{{LOCKS_ACTIVE}}", "active" if section == "locks" else "")
-    page = page.replace("{{PERFORMANCE_ACTIVE}}", "active" if section == "performance" else "")
-    page = page.replace("{{EVENTS_ACTIVE}}", "active" if section == "events" else "")
     return HTMLResponse(page)
 
 
