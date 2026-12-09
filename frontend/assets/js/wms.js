@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let page = 0, totalRows = 0, pageSize = 50, filtersLoaded = false;
-  let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;
+  let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;\n  let sortBy = "request_ts", sortDir = "desc";
 
   function localInputValue(date) {
     const shifted = new Date(date.getTime() + 3 * 60 * 60 * 1000);
@@ -24,7 +24,7 @@
     if ($("wms-request-id").value) params.set("request_id", $("wms-request-id").value);
     if ($("wms-search").value.trim()) params.set("search", $("wms-search").value.trim());
     if ($("wms-body-search").value.trim()) params.set("body_search", $("wms-body-search").value.trim());
-    if (includePaging) { params.set("start", String(page * pageSize)); params.set("length", String(pageSize)); }
+    params.set("order_by", sortBy); params.set("order_dir", sortDir);\n    if (includePaging) { params.set("start", String(page * pageSize)); params.set("length", String(pageSize)); }
     return params;
   }
   function setStatus(state, label) {
@@ -129,6 +129,13 @@
     $("wms-page-info").textContent = first + "–" + last + " из " + totalRows.toLocaleString("ru-RU");
     $("wms-prev").disabled = page <= 0; $("wms-next").disabled = (page + 1) * pageSize >= totalRows;
     $("wms-table-caption").textContent = "Найдено записей: " + totalRows.toLocaleString("ru-RU");
+    document.querySelectorAll(".wms-table th[data-sort]").forEach((th) => {
+      const active = th.dataset.sort === sortBy;
+      th.dataset.direction = active ? sortDir : "";
+      th.setAttribute("aria-sort", active ? (sortDir === "asc" ? "ascending" : "descending") : "none");
+      const indicator = th.querySelector(".sort-indicator");
+      if (indicator) indicator.textContent = active ? (sortDir === "asc" ? "▲" : "▼") : "↕";
+    });
   }
   async function loadSummary(params) {
     const response = await fetch("/api/wms/summary?" + params.toString(),{cache:"no-store"});
@@ -208,6 +215,19 @@
       page=0;
       try { await refreshActions(); } catch(error) { $("wms-error").textContent = error.message; }
       loadDashboard();
+    });
+    document.querySelectorAll(".wms-table th[data-sort]").forEach((th) => {
+      th.tabIndex = 0;
+      th.setAttribute("role", "button");
+      th.addEventListener("click", () => {
+        if (sortBy === th.dataset.sort) sortDir = sortDir === "asc" ? "desc" : "asc";
+        else { sortBy = th.dataset.sort; sortDir = "asc"; }
+        page = 0;
+        loadDashboard();
+      });
+      th.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); th.click(); }
+      });
     });
     $("wms-page-size").addEventListener("change",(event) => {pageSize=Number(event.target.value);page=0;loadDashboard();});
     $("wms-prev").addEventListener("click",() => {if(page>0){page-=1;loadDashboard();}});
