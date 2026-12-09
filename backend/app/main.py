@@ -8,7 +8,7 @@ from pathlib import Path
 import clickhouse_connect
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -462,9 +462,35 @@ def wms_pair_detail(request_id: int):
         raise HTTPException(status_code=503, detail=f"WMS pair detail query failed: {exc}") from exc
 
 
-@app.get("/")
-def index():
-    return FileResponse(FRONTEND_DIR / "index.html")
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/overview", status_code=307)
+
+
+@app.get("/overview", include_in_schema=False)
+def overview_page():
+    return FileResponse(FRONTEND_DIR / "overview.html")
+
+
+@app.get("/wms", include_in_schema=False)
+def wms_page():
+    return FileResponse(FRONTEND_DIR / "wms.html")
+
+
+PAGE_TITLES = {
+    "locks": "Блокировки",
+    "performance": "Производительность",
+    "events": "Исследователь событий",
+}
+
+
+@app.get("/{section}", include_in_schema=False)
+def section_page(section: str):
+    if section not in PAGE_TITLES:
+        raise HTTPException(status_code=404, detail="Страница не найдена")
+    template = (FRONTEND_DIR / "placeholder.html").read_text(encoding="utf-8")
+    page = template.replace("{{TITLE}}", PAGE_TITLES[section]).replace("{{ACTIVE}}", section)
+    return HTMLResponse(page)
 
 
 app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets", check_dir=False), name="assets")
