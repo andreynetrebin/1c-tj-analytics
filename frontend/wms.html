@@ -63,8 +63,13 @@
           <div class="table-scroll">
             <table class="wms-table">
               <thead><tr>
-                <th>Время запроса</th><th>Время ответа</th><th>Метод</th><th>Action</th>
-                <th>ТСД</th><th>Длит. (мс)</th><th>ID запроса</th>
+                <th data-sort="request_ts">Время запроса <span class="sort-indicator">▼</span></th>
+                <th data-sort="response_ts">Время ответа <span class="sort-indicator">↕</span></th>
+                <th data-sort="method">Метод <span class="sort-indicator">↕</span></th>
+                <th data-sort="action">Action <span class="sort-indicator">↕</span></th>
+                <th data-sort="device">ТСД <span class="sort-indicator">↕</span></th>
+                <th data-sort="processing_ms">Длит. (мс) <span class="sort-indicator">↕</span></th>
+                <th data-sort="request_id">ID запроса <span class="sort-indicator">↕</span></th>
               </tr></thead>
               <tbody id="wms-pairs-body"><tr><td colspan="7" class="wms-empty">Загрузка…</td></tr></tbody>
             </table>
