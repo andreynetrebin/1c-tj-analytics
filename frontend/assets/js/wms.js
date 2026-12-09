@@ -188,9 +188,6 @@
     window.setTimeout(() => { button.textContent = "▤ Копировать"; }, 1600);
   }
   document.addEventListener("DOMContentLoaded",() => {
-    document.querySelectorAll(".navigation .nav-link[data-view]").forEach((link) => link.addEventListener("click",(event) => {
-      event.preventDefault(); activateView(link.dataset.view);
-    }));
     $("wms-method").addEventListener("change", async () => {
       try {
         await refreshActions();
