@@ -139,10 +139,10 @@
           <div class="table-scroll">
             <table class="wms-table">
               <thead><tr>
-                <th>ID</th><th>Метод</th><th>ТСД</th><th>Action</th><th>Время запроса</th>
-                <th>Обработка, мс</th><th>Статус</th><th>Пользователь</th><th></th>
+                <th>Время запроса</th><th>Время ответа</th><th>Метод</th><th>Action</th>
+                <th>ТСД</th><th>Длит. (мс)</th><th>ID запроса</th>
               </tr></thead>
-              <tbody id="wms-pairs-body"><tr><td colspan="9" class="wms-empty">Загрузка…</td></tr></tbody>
+              <tbody id="wms-pairs-body"><tr><td colspan="7" class="wms-empty">Загрузка…</td></tr></tbody>
             </table>
           </div>
           <div class="wms-pagination"><span id="wms-page-info">—</span><div>
@@ -154,8 +154,14 @@
           <div class="panel-heading"><div><h2 id="wms-detail-title">Детали запроса</h2><p>Исходные тела запроса и ответа</p></div>
             <button type="button" class="refresh-button" id="wms-detail-close">Закрыть</button></div>
           <div class="wms-json-grid">
-            <div><h3>Запрос</h3><pre id="wms-request-json">Выберите строку таблицы</pre></div>
-            <div><h3>Ответ</h3><pre id="wms-response-json">Выберите строку таблицы</pre></div>
+            <div class="wms-json-section">
+              <div class="wms-json-heading"><h3>Запрос</h3><button type="button" class="wms-copy-button" id="wms-copy-request">▤ Копировать</button></div>
+              <pre id="wms-request-json">Выберите строку таблицы</pre>
+            </div>
+            <div class="wms-json-section">
+              <div class="wms-json-heading"><h3>Ответ</h3><button type="button" class="wms-copy-button" id="wms-copy-response">▤ Копировать</button></div>
+              <pre id="wms-response-json">Выберите строку таблицы</pre>
+            </div>
           </div>
         </section>
 </section>
