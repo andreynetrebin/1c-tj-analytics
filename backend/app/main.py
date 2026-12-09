@@ -308,7 +308,8 @@ def wms_summary(
                 countIf(pair_status = 'no_request') AS no_request,
                 round(avgIf(processing_ms, pair_status = 'ok'), 1) AS avg_ms,
                 quantileIf(0.95)(processing_ms, pair_status = 'ok') AS p95_ms,
-                maxIf(processing_ms, pair_status = 'ok') AS max_ms
+                maxIf(processing_ms, pair_status = 'ok') AS max_ms,
+                (SELECT max(request_ts) FROM {WMS_PAIRS_TABLE}) AS latest_data_ts
             FROM {WMS_PAIRS_TABLE}
             {where_sql}
             """,
@@ -322,6 +323,7 @@ def wms_summary(
             "avg_ms": row[4] or 0,
             "p95_ms": row[5] or 0,
             "max_ms": row[6] or 0,
+            "latest_data_ts": row[7].isoformat(sep=" ") if row[7] else None,
         }
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"WMS summary query failed: {exc}") from exc
