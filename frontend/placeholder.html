@@ -6,24 +6,12 @@
   <meta name="theme-color" content="#111827">
   <title>{{TITLE}} · 1C TJ Analytics</title>
   <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/layout.js" defer></script>
 </head>
 <body>
 
   <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="/overview">
-        <span class="brand-mark">TJ</span>
-        <span><strong>1C TJ Analytics</strong><small>Анализ техжурнала</small></span>
-      </a>
-      <nav class="navigation" aria-label="Основная навигация">
-        <a class="nav-link" href="/overview">Обзор</a>
-        <a class="nav-link" href="/wms">События ТСД WMS</a>
-        <a class="nav-link {{LOCKS_ACTIVE}}" href="/locks">Блокировки <span>скоро</span></a>
-        <a class="nav-link {{PERFORMANCE_ACTIVE}}" href="/performance">Производительность <span>скоро</span></a>
-        <a class="nav-link {{EVENTS_ACTIVE}}" href="/events">Исследователь событий <span>скоро</span></a>
-      </nav>
-      <div class="sidebar-footer">ClickHouse · технологический журнал 1С</div>
-    </aside>
+    <aside class="sidebar" id="app-sidebar"></aside>
 
   <main class="main-content">
     <header class="topbar">
