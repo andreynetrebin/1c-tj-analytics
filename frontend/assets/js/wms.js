@@ -282,6 +282,11 @@
     $("wms-detail-close").addEventListener("click",() => {$("wms-detail").hidden=true;});
     $("wms-copy-request").addEventListener("click",() => copyJson("wms-request-json","wms-copy-request"));
     $("wms-copy-response").addEventListener("click",() => copyJson("wms-response-json","wms-copy-response"));
+
+    // Первичная загрузка обязательна: не ждём нажатия кнопки «Применить фильтры».
+    // loadDashboard сначала загружает фильтры, выставляет период 24 часа,
+    // затем запрашивает сводку и таблицу.
+    loadDashboard();
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initWmsPage, { once: true });
