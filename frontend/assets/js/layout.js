@@ -1,6 +1,5 @@
 (() => {
   const links = [
-    { href: "/overview", label: "Обзор" },
     { href: "/wms_tsd", label: "События ТСД WMS" },
     { href: "/locks", label: "Блокировки", soon: true },
     { href: "/performance", label: "Производительность", soon: true },
@@ -15,7 +14,7 @@
 
     const brand = document.createElement("a");
     brand.className = "brand";
-    brand.href = "/overview";
+    brand.href = "/wms_tsd";
     brand.innerHTML = '<span class="brand-mark">TJ</span><span><strong>1C TJ Analytics</strong><small>Анализ техжурнала</small></span>';
 
     const toggle = document.createElement("button");
