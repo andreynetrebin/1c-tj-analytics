@@ -141,7 +141,7 @@
     renderRows(data);
   }
   async function loadDashboard() {
-    if (!$("wms-view") || $("wms-view").hidden) return;
+    if (!$("wms-pairs-body")) return;
     setStatus("checking","Загрузка данных…"); $("wms-error").textContent = "";
     try {
       if (!filtersLoaded) await loadFilters();
@@ -186,11 +186,6 @@
       button.textContent = "Ошибка копирования";
     }
     window.setTimeout(() => { button.textContent = "▤ Копировать"; }, 1600);
-  }
-  function activateView(view) {
-    $("overview-view").hidden = view !== "overview"; $("wms-view").hidden = view !== "wms";
-    document.querySelectorAll(".navigation .nav-link[data-view]").forEach((link) => link.classList.toggle("active",link.dataset.view === view));
-    if (view === "wms") loadDashboard();
   }
   document.addEventListener("DOMContentLoaded",() => {
     document.querySelectorAll(".navigation .nav-link[data-view]").forEach((link) => link.addEventListener("click",(event) => {
