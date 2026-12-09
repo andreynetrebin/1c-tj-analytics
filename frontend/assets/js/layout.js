@@ -10,7 +10,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     const sidebar = document.getElementById("app-sidebar");
     if (!sidebar) return;
-    const currentPath = window.location.pathname.replace(/\\/$/, "") || "/overview";
+    const rawPath = window.location.pathname;
+    const currentPath = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
 
     const brand = document.createElement("a");
     brand.className = "brand";
