@@ -45,7 +45,9 @@
       const link = document.createElement("a");
       link.className = "nav-link" + (currentPath === item.href ? " active" : "");
       link.href = item.href;
-      link.textContent = item.label;\n      link.dataset.short = item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1);\n      link.title = item.label;
+      link.textContent = item.label;
+      link.dataset.short = item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1);
+      link.title = item.label;
       if (item.soon) {
         const badge = document.createElement("span");
         badge.textContent = "скоро";
