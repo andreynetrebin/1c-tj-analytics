@@ -62,7 +62,9 @@
   function updateFreshness(latestTimestamp) {
     const format = (value) => {
       if (!value) return "—";
-      const date = new Date(String(value).replace(" ", "T") + (String(value).endsWith("Z") ? "" : "+03:00"));
+      const raw = String(value).replace(" ", "T");
+      const hasTimezone = /(?:Z|[+-]\\d{2}:\\d{2})$/.test(raw);
+      const date = new Date(raw + (hasTimezone ? "" : "+03:00"));
       return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat("ru-RU", {
         day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit"
       }).format(date);
