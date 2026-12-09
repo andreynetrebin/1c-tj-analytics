@@ -451,7 +451,7 @@ def wms_pair_detail(request_id: int, client = Depends(get_clickhouse_client)):
 
 @app.get("/", include_in_schema=False)
 def root():
-    return RedirectResponse(url="/overview", status_code=307)
+    return RedirectResponse(url="/wms_tsd", status_code=307)
 
 
 @app.get("/overview", include_in_schema=False)
