@@ -106,7 +106,7 @@
     const rows = data.data || []; totalRows = Number(data.recordsFiltered || 0);
     if (!rows.length) {
       const tr = document.createElement("tr"), td = document.createElement("td");
-      td.colSpan = 9; td.className = "wms-empty"; td.textContent = "По заданным условиям записи не найдены";
+      td.colSpan = 7; td.className = "wms-empty"; td.textContent = "По заданным условиям записи не найдены";
       tr.appendChild(td); body.appendChild(tr);
     } else rows.forEach((item) => {
       const tr = document.createElement("tr");
@@ -116,17 +116,14 @@
       tr.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); loadDetail(item.request_id, tr); }
       });
-      appendCell(tr,item.request_id); appendCell(tr,item.method); appendCell(tr,item.device); appendCell(tr,item.action);
-      appendCell(tr,formatTimestamp(item.request_ts)); appendCell(tr,item.processing_ms);
-      const statusCell = document.createElement("td"), badge = document.createElement("span");
-      const statusMap = {ok:["Успешно","ok"],no_response:["Без ответа","warning"],no_request:["Без запроса","danger"]};
-      const pair = statusMap[item.pair_status] || [item.pair_status || "—","neutral"];
-      badge.className = "wms-status " + pair[1]; badge.textContent = pair[0]; statusCell.appendChild(badge); tr.appendChild(statusCell);
-      appendCell(tr,item.user_name);
-      const actionCell = document.createElement("td"), button = document.createElement("button");
-      button.type = "button"; button.className = "wms-detail-button"; button.textContent = "Открыть";
-      button.addEventListener("click",(event) => {event.stopPropagation();loadDetail(item.request_id,tr);});
-      actionCell.appendChild(button); tr.appendChild(actionCell); body.appendChild(tr);
+      appendCell(tr,formatTimestamp(item.request_ts));
+      appendCell(tr,formatTimestamp(item.response_ts));
+      appendCell(tr,item.method);
+      appendCell(tr,item.action);
+      appendCell(tr,item.device);
+      appendCell(tr,item.processing_ms);
+      appendCell(tr,item.request_id);
+      body.appendChild(tr);
     });
     const first = totalRows ? page * pageSize + 1 : 0, last = Math.min((page + 1) * pageSize,totalRows);
     $("wms-page-info").textContent = first + "–" + last + " из " + totalRows.toLocaleString("ru-RU");
@@ -174,6 +171,22 @@
     if (typeof value !== "string") return JSON.stringify(value,null,2);
     try { return JSON.stringify(JSON.parse(value),null,2); } catch { return value; }
   }
+  async function copyJson(elementId, buttonId) {
+    const button = $(buttonId);
+    const content = $(elementId).textContent || "";
+    if (!content || content === "Загрузка…" || content === "Выберите строку таблицы" || content === "Нет данных") {
+      button.textContent = "Нет данных";
+      window.setTimeout(() => { button.textContent = "▤ Копировать"; }, 1400);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(content);
+      button.textContent = "✓ Скопировано";
+    } catch (error) {
+      button.textContent = "Ошибка копирования";
+    }
+    window.setTimeout(() => { button.textContent = "▤ Копировать"; }, 1600);
+  }
   function activateView(view) {
     $("overview-view").hidden = view !== "overview"; $("wms-view").hidden = view !== "wms";
     document.querySelectorAll(".navigation .nav-link[data-view]").forEach((link) => link.classList.toggle("active",link.dataset.view === view));
@@ -208,5 +221,7 @@
     $("wms-prev").addEventListener("click",() => {if(page>0){page-=1;loadDashboard();}});
     $("wms-next").addEventListener("click",() => {if((page+1)*pageSize<totalRows){page+=1;loadDashboard();}});
     $("wms-detail-close").addEventListener("click",() => {$("wms-detail").hidden=true;});
+    $("wms-copy-request").addEventListener("click",() => copyJson("wms-request-json","wms-copy-request"));
+    $("wms-copy-response").addEventListener("click",() => copyJson("wms-response-json","wms-copy-response"));
   });
 })();
