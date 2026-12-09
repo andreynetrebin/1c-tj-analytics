@@ -7,7 +7,7 @@ from pathlib import Path
 
 import clickhouse_connect
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -39,19 +39,19 @@ def create_clickhouse_client():
     )
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    app.state.ch_client = None
+def get_clickhouse_client():
+    """Give every HTTP request its own ClickHouse client/session."""
     try:
-        app.state.ch_client = create_clickhouse_client()
-    except Exception:
-        app.state.ch_client = None
-    yield
-    if app.state.ch_client is not None:
-        app.state.ch_client.close()
+        client = create_clickhouse_client()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"ClickHouse connection failed: {exc}") from exc
+    try:
+        yield client
+    finally:
+        client.close()
 
 
-app = FastAPI(title="1C TJ Analytics API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="1C TJ Analytics API", version="0.4.0")
 
 
 def latest_complete_hour() -> datetime:
@@ -88,10 +88,7 @@ def metric(value, previous):
 
 
 @app.get("/api/health")
-def health():
-    client = app.state.ch_client
-    if client is None:
-        return {"status": "degraded", "clickhouse": "disconnected"}
+def health(client = Depends(get_clickhouse_client)):
     try:
         client.ping()
         return {"status": "ok", "clickhouse": "connected"}
@@ -104,10 +101,8 @@ def overview(
     period: str = Query(default="24h", pattern="^(1h|24h|7d|30d)$"),
     date_from: str | None = Query(default=None),
     date_to: str | None = Query(default=None),
+    client = Depends(get_clickhouse_client),
 ):
-    client = app.state.ch_client
-    if client is None:
-        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
 
     if bool(date_from) != bool(date_to):
         raise HTTPException(status_code=422, detail="Для произвольного периода укажите начало и окончание.")
@@ -251,10 +246,7 @@ def _wms_filters(params: dict, method=None, device=None, action=None):
 
 
 @app.get("/api/wms/filters")
-def wms_filters(method: list[str] | None = Query(default=None)):
-    client = app.state.ch_client
-    if client is None:
-        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
+def wms_filters(method: list[str] | None = Query(default=None), client = Depends(get_clickhouse_client)):
     try:
         methods = client.query(
             f"SELECT DISTINCT method FROM {WMS_PAIRS_TABLE} "
@@ -293,10 +285,8 @@ def wms_summary(
     method: list[str] | None = Query(default=None),
     device: list[str] | None = Query(default=None),
     action: list[str] | None = Query(default=None),
+    client = Depends(get_clickhouse_client),
 ):
-    client = app.state.ch_client
-    if client is None:
-        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
     params = {}
     clauses = _wms_filters(params, method, device, action)
     start_dt = _wms_datetime(date_from, "date_from")
@@ -353,10 +343,8 @@ def wms_pairs(
     body_search: str | None = Query(None, max_length=300),
     order_by: str = Query("request_ts", pattern="^(request_ts|processing_ms|request_id|method|device|pair_status)$"),
     order_dir: str = Query("desc", pattern="^(asc|desc)$"),
+    client = Depends(get_clickhouse_client),
 ):
-    client = app.state.ch_client
-    if client is None:
-        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
     params = {"limit": length, "offset": start}
     clauses = _wms_filters(params, method, device, action)
     start_dt = _wms_datetime(date_from, "date_from")
@@ -430,10 +418,7 @@ def wms_pairs(
 
 
 @app.get("/api/wms/pairs/{request_id}")
-def wms_pair_detail(request_id: int):
-    client = app.state.ch_client
-    if client is None:
-        raise HTTPException(status_code=503, detail="ClickHouse is not connected")
+def wms_pair_detail(request_id: int, client = Depends(get_clickhouse_client)):
     try:
         rows = client.query(
             f"""
