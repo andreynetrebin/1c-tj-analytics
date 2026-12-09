@@ -18,6 +18,25 @@
     brand.href = "/overview";
     brand.innerHTML = '<span class="brand-mark">TJ</span><span><strong>1C TJ Analytics</strong><small>Анализ техжурнала</small></span>';
 
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "sidebar-toggle";
+    toggle.textContent = "‹";
+    toggle.setAttribute("aria-label", "Свернуть боковую панель");
+    toggle.title = "Свернуть боковую панель";
+    const collapsed = localStorage.getItem("tj-sidebar-collapsed") === "1";
+    sidebar.classList.toggle("collapsed", collapsed);
+    toggle.textContent = collapsed ? "›" : "‹";
+    toggle.addEventListener("click", () => {
+      const isCollapsed = sidebar.classList.toggle("collapsed");
+      document.body.classList.toggle("sidebar-collapsed", isCollapsed);
+      toggle.textContent = isCollapsed ? "›" : "‹";
+      toggle.title = isCollapsed ? "Развернуть боковую панель" : "Свернуть боковую панель";
+      toggle.setAttribute("aria-label", toggle.title);
+      localStorage.setItem("tj-sidebar-collapsed", isCollapsed ? "1" : "0");
+    });
+    document.body.classList.toggle("sidebar-collapsed", collapsed);
+
     const nav = document.createElement("nav");
     nav.className = "navigation";
     nav.setAttribute("aria-label", "Основная навигация");
@@ -26,7 +45,7 @@
       const link = document.createElement("a");
       link.className = "nav-link" + (currentPath === item.href ? " active" : "");
       link.href = item.href;
-      link.textContent = item.label;
+      link.textContent = item.label;\n      link.dataset.short = item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1);\n      link.title = item.label;
       if (item.soon) {
         const badge = document.createElement("span");
         badge.textContent = "скоро";
@@ -39,6 +58,6 @@
     const footer = document.createElement("div");
     footer.className = "sidebar-footer";
     footer.textContent = "ClickHouse · технологический журнал 1С";
-    sidebar.replaceChildren(brand, nav, footer);
+    sidebar.replaceChildren(brand, toggle, nav, footer);
   });
 })();
