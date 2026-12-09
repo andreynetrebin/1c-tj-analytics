@@ -233,7 +233,7 @@
     }
     window.setTimeout(() => { button.textContent = "▤ Копировать"; }, 1600);
   }
-  document.addEventListener("DOMContentLoaded",() => {
+  function initWmsPage() {
     $("wms-method").addEventListener("change", async () => {
       try {
         await refreshActions();
@@ -282,5 +282,10 @@
     $("wms-detail-close").addEventListener("click",() => {$("wms-detail").hidden=true;});
     $("wms-copy-request").addEventListener("click",() => copyJson("wms-request-json","wms-copy-request"));
     $("wms-copy-response").addEventListener("click",() => copyJson("wms-response-json","wms-copy-response"));
-  });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initWmsPage, { once: true });
+  } else {
+    initWmsPage();
+  }
 })();
