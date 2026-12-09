@@ -1,7 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   let page = 0, totalRows = 0, pageSize = 50, filtersLoaded = false;
-  let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;\n  let sortBy = "request_ts", sortDir = "desc";
+  let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;
+  let sortBy = "request_ts", sortDir = "desc";
 
   function localInputValue(date) {
     const shifted = new Date(date.getTime() + 3 * 60 * 60 * 1000);
@@ -24,7 +25,8 @@
     if ($("wms-request-id").value) params.set("request_id", $("wms-request-id").value);
     if ($("wms-search").value.trim()) params.set("search", $("wms-search").value.trim());
     if ($("wms-body-search").value.trim()) params.set("body_search", $("wms-body-search").value.trim());
-    params.set("order_by", sortBy); params.set("order_dir", sortDir);\n    if (includePaging) { params.set("start", String(page * pageSize)); params.set("length", String(pageSize)); }
+    params.set("order_by", sortBy); params.set("order_dir", sortDir);
+    if (includePaging) { params.set("start", String(page * pageSize)); params.set("length", String(pageSize)); }
     return params;
   }
   function setStatus(state, label) {
