@@ -297,3 +297,19 @@ body.sidebar-collapsed .main-content { margin-left:68px; }
   .sidebar:not(.collapsed) { position:static; width:auto; }
   body.sidebar-collapsed .main-content { margin-left:68px; }
 }
+
+
+/* WMS quick period presets and data freshness */
+.wms-status-group { display:flex; flex-direction:column; align-items:flex-end; gap:7px; }
+.wms-data-freshness { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px 12px; color:#94a3b8; font-size:10px; }
+.wms-period-presets { grid-column:1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:2px; }
+.wms-period-presets > span { color:#94a3b8; font-size:11px; margin-right:3px; }
+.wms-period-presets button { border:1px solid #334155; background:#0f172a; color:#cbd5e1; border-radius:7px; padding:6px 10px; font-size:11px; cursor:pointer; }
+.wms-period-presets button:hover { border-color:#60a5fa; color:#f8fafc; }
+.wms-period-presets button.active { background:#1d4ed8; border-color:#3b82f6; color:#fff; }
+@media (max-width:700px) {
+  .wms-status-group { align-items:flex-start; }
+  .wms-data-freshness { justify-content:flex-start; }
+  .wms-period-presets { gap:5px; }
+  .wms-period-presets button { padding:6px 8px; }
+}
