@@ -489,7 +489,10 @@ def section_page(section: str):
     if section not in PAGE_TITLES:
         raise HTTPException(status_code=404, detail="Страница не найдена")
     template = (FRONTEND_DIR / "placeholder.html").read_text(encoding="utf-8")
-    page = template.replace("{{TITLE}}", PAGE_TITLES[section]).replace("{{ACTIVE}}", section)
+    page = template.replace("{{TITLE}}", PAGE_TITLES[section])
+    page = page.replace("{{LOCKS_ACTIVE}}", "active" if section == "locks" else "")
+    page = page.replace("{{PERFORMANCE_ACTIVE}}", "active" if section == "performance" else "")
+    page = page.replace("{{EVENTS_ACTIVE}}", "active" if section == "events" else "")
     return HTMLResponse(page)
 
 
