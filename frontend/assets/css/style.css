@@ -202,3 +202,11 @@ h1 { margin: 0; color: #f8fafc; font-size: clamp(25px, 3vw, 34px); font-weight: 
   .wms-json-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:720px) { .wms-json-grid { grid-template-columns:1fr; } }
+
+/* WMS request/response copy controls */
+.wms-json-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+.wms-json-heading h3 { margin:0; }
+.wms-copy-button { flex:0 0 auto; padding:6px 10px; border:1px solid #334155; border-radius:7px; background:#0d1728; color:#cbd5e1; font:inherit; font-size:11px; cursor:pointer; }
+.wms-copy-button:hover { border-color:#3b82f6; color:#93c5fd; }
+.wms-table th { white-space:nowrap; }
+.wms-table td { font-variant-numeric:tabular-nums; }
