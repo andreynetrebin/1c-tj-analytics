@@ -341,7 +341,7 @@ def wms_pairs(
     min_ms: int | None = Query(None, ge=0),
     request_id: int | None = None,
     body_search: str | None = Query(None, max_length=300),
-    order_by: str = Query("request_ts", pattern="^(request_ts|processing_ms|request_id|method|device|pair_status)$"),
+    order_by: str = Query("request_ts", pattern="^(request_ts|response_ts|processing_ms|request_id|method|device|action|pair_status)$"),
     order_dir: str = Query("desc", pattern="^(asc|desc)$"),
     client = Depends(get_clickhouse_client),
 ):
