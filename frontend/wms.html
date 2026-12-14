@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>События ТСД WMS · 1C TJ Analytics</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  
+  <script src="/assets/js/layout.js" defer></script>
+  <script src="/assets/js/wms.js" defer></script>
+</head>
+<body>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="main-content" id="wms-view">
+
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">МОНИТОРИНГ WMS</p>
+            <h1>События ТСД</h1>
+            <p class="subtitle">Запросы, ответы и производительность терминалов</p>
+          </div>
+          <div class="wms-status-group">
+            <div class="connection-status" id="wms-connection-status" data-state="checking">
+              <span class="status-dot"></span><span>Загрузка данных…</span>
+            </div>
+            <div class="wms-data-freshness">
+              <span id="wms-data-updated">Последнее событие: —</span>
+              <span id="wms-data-checked">Проверка: —</span>
+            </div>
+          </div>
+        </header>
+
+        <section class="panel wms-filter-panel">
+          <div class="wms-filter-heading"><div><h2>Фильтры событий</h2><p>Период, метод, действие и устройство</p></div>
+            <button type="button" class="refresh-button" id="wms-reset">Сбросить</button>
+          </div>
+          <div class="wms-filters-grid">
+            <div class="wms-period-presets" role="group" aria-label="Быстрый выбор периода">
+              <span>Период:</span>
+              <button type="button" data-period="24h" class="active" aria-pressed="true">24 часа</button>
+              <button type="button" data-period="today" aria-pressed="false">Сегодня</button>
+              <button type="button" data-period="3h" aria-pressed="false">3 часа</button>
+              <button type="button" data-period="7d" aria-pressed="false">7 дней</button>
+              <button type="button" data-period="14d" aria-pressed="false">14 дней</button>
+            </div>
+            <label>Начало периода<input type="datetime-local" id="wms-date-from"></label>
+            <label>Окончание периода<input type="datetime-local" id="wms-date-to"></label>
+            <label>Метод<select id="wms-method" multiple></select></label>
+            <label>Action<select id="wms-action" multiple></select><small class="wms-filter-hint" id="wms-action-hint">Действия для всех методов</small></label>
+            <label>ТСД / device<select id="wms-device" multiple></select></label>
+            <label>Статус пары<select id="wms-status">
+              <option value="">Все</option><option value="ok">Успешно</option>
+              <option value="no_response">Без ответа</option><option value="no_request">Без запроса</option>
+            </select></label>
+            <label>Время обработки от, мс<input type="number" id="wms-min-ms" min="0" placeholder="Например, 1000"></label>
+            <label>ID запроса<input type="number" id="wms-request-id" placeholder="Request ID"></label>
+            <label class="wms-search-field">Поиск по полям<input type="search" id="wms-search" placeholder="Метод, устройство, пользователь, ID…"></label>
+            <label class="wms-search-field">Поиск в JSON<input type="search" id="wms-body-search" placeholder="Текст в теле запроса или ответа"></label>
+            <div class="wms-filter-actions"><button type="button" class="apply-period-button" id="wms-apply">Применить фильтры</button></div>
+          </div>
+          <p class="period-error" id="wms-error" role="alert"></p>
+        </section>
+
+        <section class="wms-summary-grid" id="wms-summary">
+          <article class="metric-card"><span class="metric-label">Загрузка сводки…</span></article>
+        </section>
+
+        <section class="wms-workspace-grid">
+<section class="panel wms-table-panel">
+          <div class="panel-heading">
+            <div><h2>Запросы и ответы</h2><p id="wms-table-caption">Список пар событий ТСД</p></div>
+            <div class="wms-table-tools"><label>Строк на странице<select id="wms-page-size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label></div>
+          </div>
+          <div class="table-scroll">
+            <table class="wms-table">
+              <thead><tr>
+                <th data-sort="request_ts">Время запроса <span class="sort-indicator">▼</span></th>
+                <th data-sort="response_ts">Время ответа <span class="sort-indicator">↕</span></th>
+                <th data-sort="method">Метод <span class="sort-indicator">↕</span></th>
+                <th data-sort="action">Action <span class="sort-indicator">↕</span></th>
+                <th data-sort="device">ТСД <span class="sort-indicator">↕</span></th>
+                <th data-sort="processing_ms">Длит. (мс) <span class="sort-indicator">↕</span></th>
+                <th data-sort="request_id">ID запроса <span class="sort-indicator">↕</span></th>
+              </tr></thead>
+              <tbody id="wms-pairs-body"><tr><td colspan="7" class="wms-empty">Загрузка…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="wms-pagination"><span id="wms-page-info">—</span><div>
+            <button type="button" id="wms-prev" class="refresh-button">Назад</button>
+            <button type="button" id="wms-next" class="refresh-button">Далее</button>
+          </div></div>
+        </section>
+<section class="panel wms-detail-panel" id="wms-detail">
+          <div class="panel-heading"><div><h2 id="wms-detail-title">Детали запроса</h2><p>Исходные тела запроса и ответа</p></div>
+            <button type="button" class="refresh-button" id="wms-detail-close">Закрыть</button></div>
+          <div class="wms-json-grid">
+            <div class="wms-json-section">
+              <div class="wms-json-heading"><h3>Запрос</h3><button type="button" class="wms-copy-button" id="wms-copy-request">▤ Копировать</button></div>
+              <pre id="wms-request-json">Выберите строку таблицы</pre>
+            </div>
+            <div class="wms-json-section">
+              <div class="wms-json-heading"><h3>Ответ</h3><button type="button" class="wms-copy-button" id="wms-copy-response">▤ Копировать</button></div>
+              <pre id="wms-response-json">Выберите строку таблицы</pre>
+            </div>
+          </div>
+        </section>
+</section>
+        <footer class="page-footer">1C TJ Analytics <span>·</span> События ТСД WMS · версия 0.4</footer>
+      
+    </main>
+  </div>
+</body>
+</html>
