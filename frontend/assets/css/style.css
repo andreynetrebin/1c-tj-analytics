@@ -387,7 +387,8 @@ body.sidebar-collapsed .main-content { margin-left:68px; }
   text-align: left;
   cursor: pointer;
 }
-.locks-sort:hover, .locks-table th[aria-sort] .sort-indicator { color: #93c5fd; }
+.locks-sort:hover, .locks-table th[aria-sort] .sort-indicator,
+.wms-demo-log-workspace th[aria-sort] .sort-indicator { color: #93c5fd; }
 .locks-sort:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 .locks-sort .sort-indicator { margin-left: 0; }
 .locks-kpi .metric-card { min-height: 120px; }
@@ -412,3 +413,68 @@ body.sidebar-collapsed .main-content { margin-left:68px; }
 .locks-inspector details { margin: 5px 0; border: 1px solid #334155; border-radius: 6px; }
 .locks-inspector summary { padding: 8px; cursor: pointer; color: #bfdbfe; overflow-wrap: anywhere; }
 .locks-current-event summary { background: #1e3a5f; }
+
+/* Terminal error journal */
+.wms-subnav { width: fit-content; flex-wrap: wrap; margin-bottom: 16px; }
+.wms-subnav a { flex: 0 0 auto; text-decoration: none; }
+.wms-errors-filters select {
+  min-height: 36px;
+  min-width: 130px;
+  max-width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  background: #0d1728;
+  color: #e5e7eb;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 12px;
+}
+.wms-errors-filters input[type="search"] { min-width: min(230px, 100%); }
+.wms-errors-workspace:has(.wms-error-inspector[hidden]),
+.wms-demo-log-workspace:has(.wms-error-inspector[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.wms-errors-table { min-width: 510px; }
+.wms-errors-table td, .wms-errors-table th { white-space: normal; overflow-wrap: anywhere; }
+.wms-errors-table td:last-child { min-width: 170px; }
+.wms-error-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #93c5fd;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wms-error-trigger:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.wms-error-fields {
+  display: grid;
+  grid-template-columns: minmax(90px, 28%) minmax(0, 1fr);
+  margin: 0 0 16px;
+  font-size: 12px;
+}
+.wms-error-fields dt, .wms-error-fields dd { margin: 0; padding: 7px; border-bottom: 1px solid #263449; }
+.wms-error-fields dt { color: #94a3b8; }
+.wms-error-fields dd { color: #d5deeb; overflow-wrap: anywhere; }
+.wms-error-inspector h3 { margin: 0 0 8px; color: #f1f5f9; font-size: 13px; }
+.wms-error-inspector pre {
+  max-height: 45vh;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #263449;
+  border-radius: 8px;
+  background: #091321;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.demo-log-secondary { display: block; margin-top: 4px; color: #94a3b8; font-size: 10px; }
+.demo-log-inspector { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); }
+#demo-log-detail-content { min-height: 0; overflow: auto; }
+.demo-log-inspector details { margin-top: 10px; color: #cbd5e1; font-size: 12px; }
+.demo-log-inspector summary { padding: 6px 0; color: #93c5fd; cursor: pointer; }
+@media (max-width: 1100px) {
+  .demo-log-inspector { max-height: none; }
+}

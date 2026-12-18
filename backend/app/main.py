@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 import clickhouse_connect
 from dotenv import load_dotenv
@@ -12,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import journal_locks
+from . import axelot_logs, journal_demo_logs, journal_locks
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PROJECT_DIR = BACKEND_DIR.parent
@@ -470,6 +471,210 @@ def legacy_wms_page():
 @app.get("/wms_tsd", include_in_schema=False)
 def wms_page():
     return FileResponse(FRONTEND_DIR / "wms.html")
+
+
+@app.get("/wms_tsd/errors", include_in_schema=False)
+def wms_errors_page():
+    return FileResponse(FRONTEND_DIR / "wms_errors.html")
+
+
+@app.get("/wms_tsd/axelot", include_in_schema=False)
+def wms_axelot_page():
+    return wms_demo_page("axelot", "Логи Axelot (Демо)", "Журнал обмена с ТСД")
+
+
+@app.get("/wms_tsd/journal-demo", include_in_schema=False)
+def wms_journal_demo_page():
+    return wms_demo_page("journal", "Полные логи ЖР (Демо)", "Журнал регистрации 1С")
+
+
+def wms_demo_page(source, title, caption):
+    template = (FRONTEND_DIR / "wms_demo_logs.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace("{{DEMO_SOURCE}}", source)
+        .replace("{{DEMO_TITLE}}", title)
+        .replace("{{DEMO_CAPTION}}", caption)
+    )
+
+
+def wms_demo_period(client, date_from, date_to, latest_timestamp, window):
+    if bool(date_from) != bool(date_to):
+        raise HTTPException(status_code=422, detail="Укажите начало и конец периода.")
+    if date_from and date_to:
+        start, end = parse_local_datetime(date_from), parse_local_datetime(date_to)
+        if start >= end:
+            raise HTTPException(status_code=422, detail="Конец периода должен быть позже начала.")
+        return start, end
+    try:
+        latest = latest_timestamp(client) or datetime.now(MOSCOW_TZ)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось определить период журнала.") from exc
+    end = latest.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    return end - window, end
+
+
+@app.get("/api/wms/axelot/filters")
+def wms_axelot_filters(client=Depends(get_clickhouse_client)):
+    try:
+        return axelot_logs.read_filters(client)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить фильтры Axelot.") from exc
+
+
+@app.get("/api/wms/axelot")
+def wms_axelot_events(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    level: str = Query("", max_length=50),
+    event_type: str = Query("", max_length=80),
+    search: str = Query("", max_length=300),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    order_by: Literal["timestamp", "level", "type", "operation", "message"] = "timestamp",
+    order_dir: Literal["asc", "desc"] = "desc",
+    client=Depends(get_clickhouse_client),
+):
+    start, end = wms_demo_period(client, date_from, date_to, axelot_logs.latest_timestamp, timedelta(days=1))
+    try:
+        data = axelot_logs.read_events(
+            client, start, end, level, event_type, search.strip(), offset, limit, order_by, order_dir
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить журнал Axelot.") from exc
+    return {**data, "date_from": start.isoformat(), "date_to": end.isoformat()}
+
+
+@app.get("/api/wms/axelot/event")
+def wms_axelot_event(
+    log_date: date,
+    source: str = Query(max_length=1024),
+    event_id: str = Query(min_length=64, max_length=64),
+    client=Depends(get_clickhouse_client),
+):
+    try:
+        event = axelot_logs.read_event(client, log_date, source, event_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить детали Axelot.") from exc
+    if event is None:
+        raise HTTPException(status_code=404, detail="Событие отсутствует в журнале Axelot.")
+    return event
+
+
+@app.get("/api/wms/journal-demo/filters")
+def wms_journal_demo_filters(client=Depends(get_clickhouse_client)):
+    try:
+        return journal_demo_logs.read_filters(client)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить фильтры журнала регистрации.") from exc
+
+
+@app.get("/api/wms/journal-demo")
+def wms_journal_demo_events(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    level: str = Query("", max_length=50),
+    event_type: str = Query("", max_length=512),
+    search: str = Query("", max_length=300),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    client=Depends(get_clickhouse_client),
+):
+    start, end = wms_demo_period(client, date_from, date_to, journal_demo_logs.latest_timestamp, timedelta(hours=1))
+    try:
+        data = journal_demo_logs.read_events(client, start, end, level, event_type, search.strip(), offset, limit)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить журнал регистрации.") from exc
+    return {**data, "date_from": start.isoformat(), "date_to": end.isoformat()}
+
+
+@app.get("/api/wms/journal-demo/event")
+def wms_journal_demo_event(
+    log_date: date,
+    source_id: str = Query(max_length=1024),
+    event_epoch: int = Query(ge=0, le=2**32 - 1),
+    source_file: str = Query(max_length=4096),
+    attempt_id: UUID = Query(),
+    source_row: int = Query(ge=0, le=2**64 - 1),
+    client=Depends(get_clickhouse_client),
+):
+    try:
+        event = journal_demo_logs.read_event(client, log_date, source_id, event_epoch, source_file, attempt_id, source_row)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить детали журнала регистрации.") from exc
+    if event is None:
+        raise HTTPException(status_code=404, detail="Событие отсутствует в журнале регистрации.")
+    return event
+
+
+@app.get("/api/wms/errors/filters")
+def wms_error_filters(client=Depends(get_clickhouse_client)):
+    try:
+        methods, devices = client.query(f"""
+            SELECT
+                arraySort(groupUniqArrayIf(ifNull(method, ''), notEmpty(ifNull(method, '')))),
+                arraySort(groupUniqArrayIf(ifNull(device, ''), notEmpty(ifNull(device, ''))))
+            FROM {WMS_ERRORS_TABLE}
+        """).result_rows[0]
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить фильтры ошибок ТСД.") from exc
+    return {"methods": methods, "devices": devices}
+
+
+@app.get("/api/wms/errors")
+def wms_errors(
+    date_from: str | None = None,
+    date_to: str | None = None,
+    method: list[str] | None = Query(default=None),
+    device: list[str] | None = Query(default=None),
+    search: str = Query("", max_length=300),
+    start: int = Query(0, ge=0),
+    length: int = Query(50, ge=1, le=100),
+    client=Depends(get_clickhouse_client),
+):
+    start_dt = _wms_datetime(date_from, "date_from")
+    end_dt = _wms_datetime(date_to, "date_to")
+    if start_dt and end_dt and start_dt >= end_dt:
+        raise HTTPException(status_code=422, detail="Конец периода должен быть позже начала.")
+
+    params = {}
+    clauses = _wms_filters(params, method=method, device=device)
+    if start_dt:
+        params["date_from"] = start_dt.strftime("%Y-%m-%d %H:%M:%S.%f")
+        clauses.append("event_ts >= toDateTime64({date_from:String}, 6, 'UTC')")
+    if end_dt:
+        params["date_to"] = end_dt.strftime("%Y-%m-%d %H:%M:%S.%f")
+        clauses.append("event_ts < toDateTime64({date_to:String}, 6, 'UTC')")
+    if search.strip():
+        params["search"] = search.strip()
+        fields = ("comment_raw", "user_name", "terminal", "device", "method", "session_id", "connection_id")
+        clauses.append("(" + " OR ".join(
+            f"positionCaseInsensitiveUTF8(ifNull({field}, ''), {{search:String}}) > 0" for field in fields
+        ) + ")")
+    condition = "WHERE " + " AND ".join(clauses) if clauses else ""
+    try:
+        total = client.query(
+            f"SELECT count() FROM {WMS_ERRORS_TABLE} {condition}", parameters=params
+        ).result_rows[0][0]
+        result = client.query(f"""
+            SELECT toTimeZone(event_ts, 'UTC') AS event_utc, method, device, terminal,
+                   user_name, session_id, connection_id, comment_raw, source_file
+            FROM {WMS_ERRORS_TABLE}
+            {condition}
+            ORDER BY event_ts DESC NULLS LAST, device, method, source_file, terminal,
+                     user_name, session_id, connection_id, comment_raw
+            LIMIT {{length:UInt32}} OFFSET {{start:UInt64}}
+        """, parameters={**params, "length": length, "start": start})
+        rows = list(result.named_results())
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось загрузить ошибки ТСД.") from exc
+    for row in rows:
+        timestamp = row.pop("event_utc")
+        if timestamp is not None:
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)
+            timestamp = timestamp.astimezone(MOSCOW_TZ).isoformat()
+        row["event_ts"] = timestamp
+    return {"total": total, "data": rows}
 
 
 LockSystem = Literal["wms", "ut"]

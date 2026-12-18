@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Ошибки ТСД · 1C TJ Analytics</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/layout.js" defer></script>
+  <script src="/assets/js/wms_errors.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1>Ошибки ТСД</h1>
+          <p class="subtitle">Журнал событий WMS · время по Москве</p>
+        </div>
+      </header>
+
+      <nav class="period-switch wms-subnav" aria-label="Разделы событий ТСД">
+        <a class="period-button" href="/wms_tsd">Запросы и ответы</a>
+        <a class="period-button active" href="/wms_tsd/errors" aria-current="page">Ошибки ТСД</a>
+        <a class="period-button" href="/wms_tsd/axelot">Логи Axelot (Демо)</a>
+        <a class="period-button" href="/wms_tsd/journal-demo">Полные логи ЖР (Демо)</a>
+      </nav>
+
+      <section class="panel period-panel" aria-label="Фильтры ошибок ТСД">
+        <form class="custom-period wms-errors-filters" id="tsd-error-filters">
+          <label>Начало периода<input name="date_from" type="datetime-local"></label>
+          <label>Конец периода<input name="date_to" type="datetime-local"></label>
+          <label>Метод<select name="method"><option value="">Все методы</option></select></label>
+          <label>Устройство<select name="device"><option value="">Все устройства</option></select></label>
+          <label>Поиск<input name="search" type="search" maxlength="300" placeholder="Текст ошибки, пользователь, сеанс…"></label>
+          <button type="submit" class="apply-period-button">Применить</button>
+        </form>
+        <p id="tsd-error-filter-status" class="error-message" role="alert" hidden></p>
+      </section>
+
+      <div class="wms-workspace-grid wms-errors-workspace">
+        <section class="panel wms-table-panel" aria-labelledby="tsd-error-list-title">
+          <div class="panel-heading">
+            <h2 id="tsd-error-list-title">Список ошибок</h2>
+          </div>
+          <p id="tsd-error-list-status" class="error-message" role="alert" hidden></p>
+          <div class="table-scroll">
+            <table class="wms-table wms-errors-table">
+              <thead>
+                <tr>
+                  <th scope="col">Время</th>
+                  <th scope="col">Метод</th>
+                  <th scope="col">ТСД</th>
+                  <th scope="col">Ошибка</th>
+                </tr>
+              </thead>
+              <tbody id="tsd-error-rows"></tbody>
+            </table>
+          </div>
+          <div class="wms-pagination">
+            <span id="tsd-error-page" role="status"></span>
+            <div>
+              <button type="button" class="refresh-button" id="tsd-error-prev" disabled>Назад</button>
+              <button type="button" class="refresh-button" id="tsd-error-next" disabled>Далее</button>
+            </div>
+          </div>
+        </section>
+        <aside class="panel wms-detail-panel wms-error-inspector" id="tsd-error-detail" aria-labelledby="tsd-error-detail-title">
+          <div class="panel-heading">
+            <h2 id="tsd-error-detail-title" tabindex="-1">Детали ошибки</h2>
+            <button type="button" class="refresh-button" id="tsd-error-close">Закрыть</button>
+          </div>
+          <div id="tsd-error-detail-content">
+            <p class="subtitle">Выберите строку таблицы.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 (() => {
   const links = [
-    { href: "/wms_tsd", label: "События ТСД WMS" },
+    { href: "/wms_tsd", label: "События ТСД WMS", section: true },
     { href: "/locks", label: "Блокировки WMS", short: "WMS" },
     { href: "/locks/ut", label: "Блокировки УТ", short: "УТ" },
     { href: "/performance", label: "Производительность", soon: true },
@@ -43,7 +43,8 @@
 
     links.forEach((item) => {
       const link = document.createElement("a");
-      link.className = "nav-link" + (currentPath === item.href ? " active" : "");
+      const active = currentPath === item.href || (item.section && currentPath.startsWith(item.href + "/"));
+      link.className = "nav-link" + (active ? " active" : "");
       link.href = item.href;
       link.textContent = item.label;
       link.dataset.short = item.short || (item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1));
