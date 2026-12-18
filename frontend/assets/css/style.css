@@ -356,3 +356,59 @@ body.sidebar-collapsed .main-content { margin-left:68px; }
   .wms-summary-grid .metric-card { padding: 6px; }
   .wms-summary-grid .metric-value { font-size: 12px; }
 }
+
+/* WMS technology log */
+#wms-view .subtitle a { color: #93c5fd; }
+.locks-types { width: fit-content; margin-bottom: 18px; flex-wrap: wrap; }
+.locks-workspace:has(.locks-inspector[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.locks-table { min-width: 515px; }
+.locks-table td, .locks-table th { white-space: normal; overflow-wrap: anywhere; }
+.locks-table tbody tr { cursor: auto; }
+.locks-table tbody .locks-event-row { cursor: pointer; }
+.locks-event-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #93c5fd;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.locks-event-trigger:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.locks-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.locks-sort:hover, .locks-table th[aria-sort] .sort-indicator { color: #93c5fd; }
+.locks-sort:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.locks-sort .sort-indicator { margin-left: 0; }
+.locks-kpi .metric-card { min-height: 120px; }
+.locks-inspector {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  color: #d5deeb;
+  font-size: 13px;
+}
+#locks-detail-content { min-height: 0; overflow: auto; }
+@media (max-width: 1100px) {
+  .locks-inspector { max-height: none; }
+}
+.locks-inspector h3 { margin: 20px 0 8px; color: #f1f5f9; font-size: 13px; }
+.locks-values { display: grid; grid-template-columns: minmax(110px, 22%) minmax(0, 1fr); margin: 0 0 12px; }
+.locks-values dt, .locks-values dd { margin: 0; padding: 7px 8px; border-bottom: 1px solid #263449; }
+.locks-values dt { color: #94a3b8; overflow-wrap: anywhere; }
+.locks-values dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.locks-participants, .locks-timeline { padding-left: 24px; }
+.locks-participants li { margin-block: 4px; overflow-wrap: anywhere; }
+.locks-inspector details { margin: 5px 0; border: 1px solid #334155; border-radius: 6px; }
+.locks-inspector summary { padding: 8px; cursor: pointer; color: #bfdbfe; overflow-wrap: anywhere; }
+.locks-current-event summary { background: #1e3a5f; }

@@ -4,12 +4,15 @@ import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 
 import clickhouse_connect
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+
+from . import journal_locks
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PROJECT_DIR = BACKEND_DIR.parent
@@ -469,8 +472,110 @@ def wms_page():
     return FileResponse(FRONTEND_DIR / "wms.html")
 
 
+LockSystem = Literal["wms", "ut"]
+LOCK_LABELS = {"wms": "WMS", "ut": "УТ"}
+
+
+def locks_page(system: LockSystem):
+    template = (FRONTEND_DIR / "journal_locks.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        template.replace("{{LOCK_SYSTEM}}", LOCK_LABELS[system])
+        .replace("{{LOCK_API}}", f"/api/{system}/locks")
+    )
+
+
+@app.get("/locks", include_in_schema=False)
+def wms_locks_page():
+    return locks_page("wms")
+
+
+@app.get("/locks/ut", include_in_schema=False)
+def ut_locks_page():
+    return locks_page("ut")
+
+
+def lock_period(client, table, date_from, date_to):
+    if bool(date_from) != bool(date_to):
+        raise HTTPException(status_code=422, detail="Укажите начало и конец периода.")
+    if date_from and date_to:
+        start, end = parse_local_datetime(date_from), parse_local_datetime(date_to)
+        if not timedelta(0) < end - start <= timedelta(days=31):
+            raise HTTPException(status_code=422, detail="Конец периода должен быть позже начала. Максимальный период — 31 день.")
+        return start, end
+    try:
+        latest = journal_locks.latest_event(client, table) or datetime.now(MOSCOW_TZ)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Не удалось определить период технологического журнала.") from exc
+    end = latest.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    return end - timedelta(days=1), end
+
+
+@app.get("/api/{system}/locks")
+def lock_events(
+    system: LockSystem,
+    kind: Literal["waits", "timeouts", "deadlocks"] = "waits",
+    date_from: str | None = None,
+    date_to: str | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    order_by: Literal["recorded_at", "started_at", "duration_sec", "waiter", "connections"] = "recorded_at",
+    order_dir: Literal["asc", "desc"] = "desc",
+    client=Depends(get_clickhouse_client),
+):
+    table = journal_locks.TABLES[system]
+    start, end = lock_period(client, table, date_from, date_to)
+    try:
+        result = journal_locks.read_events(client, table, kind, start, end, offset, limit, order_by, order_dir)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Не удалось загрузить список событий ТЖ {LOCK_LABELS[system]}.") from exc
+    return {**result, "date_from": start.isoformat(), "date_to": end.isoformat()}
+
+
+@app.get("/api/{system}/locks/summary")
+def lock_summary(
+    system: LockSystem,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    client=Depends(get_clickhouse_client),
+):
+    table = journal_locks.TABLES[system]
+    start, end = lock_period(client, table, date_from, date_to)
+    previous_start = start - (end - start)
+    try:
+        current, previous = journal_locks.read_summary(client, table, previous_start, start, end)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Не удалось загрузить показатели ТЖ {LOCK_LABELS[system]}.") from exc
+    return {
+        "date_from": start.isoformat(),
+        "date_to": end.isoformat(),
+        "previous_date_from": previous_start.isoformat(),
+        "previous_date_to": start.isoformat(),
+        "metrics": {
+            key: metric(current.get(key), previous.get(key))
+            for key in (*journal_locks.KINDS, "wait_sec")
+        },
+    }
+
+
+@app.get("/api/{system}/locks/event")
+def lock_event(
+    system: LockSystem,
+    event_us: int = Query(ge=0, le=253402289999999999),
+    directory: str = Query(max_length=1024),
+    source: str = Query(max_length=1024),
+    line: int = Query(ge=0, le=2**64 - 1),
+    client=Depends(get_clickhouse_client),
+):
+    try:
+        result = journal_locks.read_event(client, journal_locks.TABLES[system], event_us, directory, source, line)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Не удалось загрузить детали события ТЖ {LOCK_LABELS[system]}.") from exc
+    if result is None:
+        raise HTTPException(status_code=404, detail="Событие отсутствует в журнале.")
+    return result
+
+
 PAGE_TITLES = {
-    "locks": "Блокировки",
     "performance": "Производительность",
     "events": "Исследователь событий",
 }

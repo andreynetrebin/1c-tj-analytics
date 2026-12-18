@@ -1,7 +1,8 @@
 (() => {
   const links = [
     { href: "/wms_tsd", label: "События ТСД WMS" },
-    { href: "/locks", label: "Блокировки", soon: true },
+    { href: "/locks", label: "Блокировки WMS", short: "WMS" },
+    { href: "/locks/ut", label: "Блокировки УТ", short: "УТ" },
     { href: "/performance", label: "Производительность", soon: true },
     { href: "/events", label: "Исследователь событий", soon: true },
   ];
@@ -45,7 +46,7 @@
       link.className = "nav-link" + (currentPath === item.href ? " active" : "");
       link.href = item.href;
       link.textContent = item.label;
-      link.dataset.short = item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1);
+      link.dataset.short = item.short || (item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1));
       link.title = item.label;
       if (item.soon) {
         const badge = document.createElement("span");

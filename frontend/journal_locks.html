@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Блокировки {{LOCK_SYSTEM}} · 1C TJ Analytics</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <script src="/assets/js/layout.js" defer></script>
+  <script src="/assets/js/journal_locks.js" defer></script>
+</head>
+<body data-locks-api="{{LOCK_API}}">
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1>Блокировки {{LOCK_SYSTEM}}</h1>
+          <p class="subtitle">Технологический журнал 1С · время по Москве</p>
+        </div>
+      </header>
+
+      <section class="panel period-panel" aria-label="Период журнала">
+        <form class="custom-period" id="locks-period">
+          <label>Начало периода<input type="datetime-local" name="date_from" required></label>
+          <label>Конец периода<input type="datetime-local" name="date_to" required></label>
+          <button type="submit" class="apply-period-button">Применить</button>
+        </form>
+      </section>
+
+      <section class="locks-kpi" aria-labelledby="locks-kpi-heading">
+        <div class="charts-toolbar">
+          <div>
+            <h2 id="locks-kpi-heading">Показатели блокировок</h2>
+            <p id="locks-kpi-period" role="status">Загрузка показателей…</p>
+          </div>
+        </div>
+        <p id="locks-kpi-error" class="error-message" role="alert" hidden></p>
+        <div class="metrics-grid" id="locks-kpi-cards"></div>
+      </section>
+
+      <div class="wms-workspace-grid locks-workspace">
+        <section class="panel wms-table-panel" aria-labelledby="locks-heading">
+          <div class="locks-types period-switch" role="group" aria-label="Тип события">
+            <button type="button" class="period-button active" data-kind="waits" aria-pressed="true">Ожидания</button>
+            <button type="button" class="period-button" data-kind="timeouts" aria-pressed="false">Тайм-ауты</button>
+            <button type="button" class="period-button" data-kind="deadlocks" aria-pressed="false">Взаимоблокировки</button>
+          </div>
+          <div class="panel-heading">
+            <div>
+              <h2 id="locks-heading">Ожидания блокировок</h2>
+              <p id="locks-caption"></p>
+            </div>
+          </div>
+          <p class="error-message" id="locks-error" role="alert" hidden></p>
+          <div class="table-scroll">
+            <table class="wms-table locks-table">
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="descending">
+                    <button type="button" class="locks-sort" data-lock-sort="recorded_at"><span>Время записи</span><span class="sort-indicator" aria-hidden="true">▼</span></button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" class="locks-sort" data-lock-sort="started_at"><span>Начало ожидания</span><span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" class="locks-sort" data-lock-sort="duration_sec"><span>Длительность, с</span><span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" class="locks-sort" data-lock-sort="waiter"><span>Ожидает</span><span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col">
+                    <button type="button" class="locks-sort" data-lock-sort="connections"><span id="locks-connections-heading">Блокирует · соединение</span><span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="locks-rows"></tbody>
+            </table>
+          </div>
+          <div class="wms-pagination">
+            <span id="locks-page" aria-live="polite"></span>
+            <div>
+              <button type="button" class="refresh-button" id="locks-prev" disabled>Назад</button>
+              <button type="button" class="refresh-button" id="locks-next" disabled>Далее</button>
+            </div>
+          </div>
+        </section>
+        <aside class="panel wms-detail-panel locks-inspector" id="locks-detail" aria-labelledby="locks-detail-title">
+          <div class="panel-heading">
+            <h2 id="locks-detail-title" tabindex="-1">Детали события</h2>
+            <button type="button" class="refresh-button" id="locks-detail-close">Закрыть</button>
+          </div>
+          <div id="locks-detail-content" aria-live="polite"><p class="subtitle">Выберите строку таблицы.</p></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
