@@ -274,20 +274,29 @@
     return info;
   }
 
+  function resourcePreview(value) {
+    if (!value) return value;
+    const maxLength = 280;
+    const maxLines = 4;
+    const lines = value.slice(0, maxLength).split(/\r?\n/);
+    if (value.length <= maxLength && lines.length <= maxLines) return value;
+    return lines.slice(0, maxLines).join("\n").trimEnd() + "…";
+  }
+
   function eventFields(event) {
     return labeledValues([
       ["Инфобаза", event.p_processName],
       ["Процесс", [event.worker, event.processID, event.pid && `PID ${event.pid}`].filter(Boolean).join(" · ")],
       ["Компьютер", event.t_computerName],
       ["Пользователь", event.usr],
-      ["Ресурс", event.locks || event.tableName],
+      ["Ресурс", resourcePreview(event.locks || event.tableName)],
       ["Операция", [event.module, event.method, event.func].filter(Boolean).join(" · ")],
       ["Контекст 1С", event.context],
       ["SQL", event.sql],
       ["SDBL", event.sdbl],
       ["Описание", event.description],
       ["WaitConnections", event.waitConnections],
-      ["DeadlockConnectionIntersections", event.deadlockConnectionIntersections],
+      ["DeadlockConnectionIntersections", resourcePreview(event.deadlockConnectionIntersections)],
       ["Источник", `${event.directory_name}/${event.source_file}, строка ${event.line_number}`],
     ]);
   }
@@ -355,7 +364,8 @@
     if (event.deadlock_edges.length) {
       const edges = node("ul", undefined, "locks-participants");
       for (const edge of event.deadlock_edges) {
-        edges.append(node("li", `${edge.waiter} ожидает ${edge.blocker}${edge.resource ? ` · ${edge.resource}` : ""}`));
+        const resource = resourcePreview(edge.resource);
+        edges.append(node("li", `${edge.waiter} ожидает ${edge.blocker}${resource ? ` · ${resource}` : ""}`));
       }
       content.push(node("h3", "Связи ожидания из журнала"), edges);
     }
