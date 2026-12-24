@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>Блокировки {{LOCK_SYSTEM}} · 1C TJ Analytics</title>
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=responsive-width">
   <script src="/assets/js/layout.js" defer></script>
-  <script src="/assets/js/journal_locks.js" defer></script>
+  <script src="/assets/js/journal_locks.js?v=ranking-durations" defer></script>
 </head>
 <body data-locks-api="{{LOCK_API}}">
   <div class="app-shell">
@@ -37,6 +37,44 @@
         </div>
         <p id="locks-kpi-error" class="error-message" role="alert" hidden></p>
         <div class="metrics-grid" id="locks-kpi-cards"></div>
+      </section>
+
+      <section class="locks-ranking" aria-labelledby="locks-ranking-title">
+        <div class="charts-toolbar">
+          <div>
+            <h2 id="locks-ranking-title">Участники блокировок</h2>
+            <p>По числу ожиданий TLOCK за выбранный период. Если у ожидания несколько захватчиков, оно учитывается у каждого.</p>
+            <p>Ресурс показан для самого долгого ожидания каждого соединения.</p>
+          </div>
+        </div>
+        <div class="locks-ranking-grid">
+          <article class="panel">
+            <h2 id="locks-victims-title">Топ-5 жертв</h2>
+            <div class="table-scroll">
+              <table aria-labelledby="locks-victims-title">
+                <thead><tr>
+                  <th scope="col">Соединение</th><th scope="col">Ожиданий</th>
+                  <th scope="col">Всего, с</th><th scope="col">Среднее, с</th><th scope="col">Макс., с</th>
+                  <th scope="col">Ожидаемый ресурс</th>
+                </tr></thead>
+                <tbody id="locks-victims"><tr><td colspan="6">Загрузка…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="panel">
+            <h2 id="locks-blockers-title">Топ-5 захватчиков</h2>
+            <div class="table-scroll">
+              <table aria-labelledby="locks-blockers-title">
+                <thead><tr>
+                  <th scope="col">Соединение</th><th scope="col">Ожиданий</th>
+                  <th scope="col">Всего, с</th><th scope="col">Среднее, с</th><th scope="col">Макс., с</th>
+                  <th scope="col">Ресурс блокировки</th>
+                </tr></thead>
+                <tbody id="locks-blockers"><tr><td colspan="6">Загрузка…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
       </section>
 
       <div class="wms-workspace-grid locks-workspace">

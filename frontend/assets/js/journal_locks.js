@@ -29,6 +29,7 @@
   const kpiCards = byId("locks-kpi-cards");
   const kpiPeriod = byId("locks-kpi-period");
   const kpiError = byId("locks-kpi-error");
+  const rankingBodies = { victims: byId("locks-victims"), blockers: byId("locks-blockers") };
   const types = [...document.querySelectorAll("[data-kind]")];
   const sortButtons = [...document.querySelectorAll("[data-lock-sort]")];
   let kind = "waits";
@@ -103,8 +104,32 @@
     row.append(timeCell);
     for (const value of [
       time(event.started_at), duration(event.duration_sec, ""),
-      actor(event), connections.join(", ") || "—",
+      actor(event),
     ]) row.append(node("td", value));
+    const connectionsCell = node("td");
+    if (kind === "waits" && connections.length) {
+      const buttons = node("span", undefined, "locks-connection-links");
+      for (const id of connections) {
+        if (id < 1 || id > 0xffffffff) {
+          buttons.append(node("span", id));
+          continue;
+        }
+        const button = node("button", id, "locks-event-trigger");
+        button.type = "button";
+        button.setAttribute("aria-label", `Сведения о захватчике ${id}`);
+        button.setAttribute("aria-controls", "locks-detail");
+        button.setAttribute("aria-expanded", "false");
+        button.addEventListener("click", (click) => {
+          click.stopPropagation();
+          openEvent(event, button, click.detail === 0, id);
+        });
+        buttons.append(button);
+      }
+      connectionsCell.append(buttons);
+    } else {
+      connectionsCell.textContent = connections.join(", ") || "—";
+    }
+    row.append(connectionsCell);
     row.addEventListener("click", (click) => openEvent(event, trigger, click.detail === 0));
     return row;
   }
@@ -127,6 +152,52 @@
       );
       return card;
     }));
+    for (const [role, body] of Object.entries(rankingBodies)) {
+      const entries = data.rankings[role];
+      if (!entries.length) {
+        rankingMessage(body, "За выбранный период нет данных.");
+        continue;
+      }
+      body.replaceChildren(...entries.map((item) => {
+        const row = node("tr");
+        const connection = node("td", String(item.connection_id));
+        if (item.scope) connection.append(node("small", item.scope));
+        row.append(
+          connection, node("td", number.format(item.waits)), node("td", duration(item.wait_sec, "")),
+          node("td", duration(item.avg_wait_sec, "")), node("td", duration(item.max_wait_sec, "")),
+          rankingResource(item.resource, role),
+        );
+        return row;
+      }));
+    }
+  }
+
+  function rankingResource(resource, role) {
+    const cell = node("td", undefined, "locks-ranking-resource");
+    if (!resource) {
+      cell.textContent = "Нет в ТЖ";
+      return cell;
+    }
+    const text = resource.text;
+    const preview = text.replace(/\s+/g, " ").trim();
+    if (preview.length > 84 || text.includes("\n")) {
+      const label = preview.length > 84 ? preview.slice(0, 84) + "…" : preview;
+      cell.append(detailsBlock(label, node("pre", text)));
+    } else {
+      cell.textContent = text;
+    }
+    if (role === "blockers") {
+      cell.append(node("small", resource.source === "blocker" ? "Запись TLOCK захватчика" : "По записи ожидания"));
+    }
+    return cell;
+  }
+
+  function rankingMessage(body, message) {
+    const row = node("tr");
+    const cell = node("td", message, "subtitle");
+    cell.colSpan = 6;
+    row.append(cell);
+    body.replaceChildren(row);
   }
 
   async function loadSummary() {
@@ -140,6 +211,7 @@
     kpiPeriod.textContent = "Загрузка показателей…";
     kpiCards.replaceChildren();
     kpiError.hidden = true;
+    for (const body of Object.values(rankingBodies)) rankingMessage(body, "Загрузка…");
     try {
       const summary = await get(`${api}/summary`, period, request.signal);
       if (!request.signal.aborted) renderSummary(summary);
@@ -149,6 +221,7 @@
       kpiPeriod.textContent = "";
       kpiError.textContent = failure.message;
       kpiError.hidden = false;
+      for (const body of Object.values(rankingBodies)) rankingMessage(body, "Данные недоступны.");
     }
   }
 
@@ -253,6 +326,28 @@
     return block;
   }
 
+  function timelineList(events, selectedEvent) {
+    const timeline = node("ol", undefined, "locks-timeline");
+    for (const item of [...events].sort((a, b) => Number(a.event_us) - Number(b.event_us))) {
+      const selected = item === selectedEvent;
+      const entry = node("li", undefined, selected ? "locks-current-event" : "");
+      const summary = `${time(item.recorded_at)} · ${item.event_name} · ${actor(item)}${selected ? " · выбранное событие" : ""}`;
+      const fields = node("div");
+      fields.append(labeledValues([
+        ["Начало события", item.started_at && time(item.started_at)],
+        ["Длительность события", item.duration_sec != null ? duration(item.duration_sec) : ""],
+      ]), eventFields(item));
+      entry.append(detailsBlock(summary, fields));
+      timeline.append(entry);
+    }
+    return timeline;
+  }
+
+  function timelineCaption(data) {
+    const suffix = data.timeline_limited ? " Показаны ближайшие записи." : "";
+    return node("p", `За ${data.before_sec} с до выбранной записи и ${data.after_sec} с после неё.${suffix}`, "subtitle");
+  }
+
   function renderDetail(data) {
     const event = data.event;
     const linked = data.related_wait;
@@ -271,24 +366,30 @@
     }
 
     content.push(node("h3", "Хронология по соединениям"));
-    const suffix = data.timeline_limited ? " Показаны ближайшие записи." : "";
-    content.push(node("p", `За ${data.before_sec} с до события и ${data.after_sec} с после него. Записи отсортированы по времени в ТЖ.${suffix}`, "subtitle"));
-    const timeline = node("ol", undefined, "locks-timeline");
-    const events = [...data.timeline, event].sort((a, b) => Number(a.event_us) - Number(b.event_us));
-    for (const item of events) {
-      const selected = item === event;
-      const entry = node("li", undefined, selected ? "locks-current-event" : "");
-      const summary = `${time(item.recorded_at)} · ${item.event_name} · ${actor(item)}${selected ? " · выбранное событие" : ""}`;
-      const fields = node("div");
-      fields.append(labeledValues([
-        ["Начало события", item.started_at && time(item.started_at)],
-        ["Длительность события", item.duration_sec != null ? duration(item.duration_sec) : ""],
-      ]), eventFields(item));
-      entry.append(detailsBlock(summary, fields));
-      timeline.append(entry);
-    }
+    content.push(timelineCaption(data));
     if (!data.timeline.length) content.push(node("p", "Связанных записей в этом интервале нет."));
-    detail.replaceChildren(...content, timeline);
+    detail.replaceChildren(...content, timelineList([...data.timeline, event], event));
+  }
+
+  function renderBlocker(data) {
+    const observed = (field) => [...new Set(data.events.map((event) => event[field]).filter(Boolean))].join(", ");
+    const wait = node("div");
+    wait.append(timing(data.wait), eventFields(data.wait));
+    const content = [
+      labeledValues([
+        ["Соединение", data.blocker_id],
+        ["Инфобаза", data.wait.p_processName],
+        ["Сеансы в журнале", observed("sessionID")],
+        ["Пользователи", observed("usr")],
+        ["Компьютеры", observed("t_computerName")],
+        ["Рабочие процессы", observed("worker")],
+      ]),
+      detailsBlock("Ожидание, в котором указан захватчик", wait),
+      node("h3", "События захватчика"),
+      timelineCaption(data),
+    ];
+    content.push(data.events.length ? timelineList(data.events) : node("p", "События этого соединения за интервал не найдены."));
+    detail.replaceChildren(...content);
   }
 
   function clearSelection() {
@@ -306,7 +407,7 @@
     detail.replaceChildren(node("p", "Выберите строку таблицы.", "subtitle"));
   }
 
-  async function openEvent(event, trigger, keyboard) {
+  async function openEvent(event, trigger, keyboard, blockerId = null) {
     detailRequest?.abort();
     const request = new AbortController();
     detailRequest = request;
@@ -315,16 +416,21 @@
     trigger.closest("tr").classList.add("selected");
     trigger.setAttribute("aria-expanded", "true");
     inspector.hidden = false;
-    detailTitle.textContent = `Детали ${event.event_name}`;
+    detailTitle.textContent = blockerId === null ? `Детали ${event.event_name}` : `Захватчик · соединение ${blockerId}`;
     detail.replaceChildren(node("p", "Загрузка…"));
     detail.scrollTop = 0;
     if (keyboard || window.matchMedia("(max-width: 1100px)").matches) detailTitle.focus();
     try {
-      const data = await get(`${api}/event`, {
+      const params = {
         event_us: event.event_us, directory: event.directory_name,
         source: event.source_file, line: event.line_number,
-      }, request.signal);
-      if (!request.signal.aborted) renderDetail(data);
+      };
+      if (blockerId !== null) params.blocker_id = blockerId;
+      const data = await get(`${api}/event`, params, request.signal);
+      if (!request.signal.aborted) {
+        if (blockerId === null) renderDetail(data);
+        else renderBlocker(data);
+      }
     } catch (failure) {
       if (!request.signal.aborted) detail.replaceChildren(node("p", failure.message, "error-message"));
     }

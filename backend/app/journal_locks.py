@@ -1,5 +1,6 @@
 import re
 from datetime import datetime, timedelta, timezone
+from heapq import nsmallest
 
 TABLES = {"wms": "tj_events_wms", "ut": "tj_events_ut"}
 MOSCOW = timezone(timedelta(hours=3))
@@ -146,37 +147,148 @@ def read_events(client, table, kind, start, end, offset, limit, order_by="record
 def read_summary_window(client, table, window_start, window_end, start):
     return query_rows(client, table, f"""
         SELECT
-            timestamp >= fromUnixTimestamp64Micro({{start:Int64}}) AS is_current,
+            is_current,
+            participant.1 AS role,
+            participant.2 AS scope,
+            participant.3 AS connection_id,
             countIf(event_name = 'TLOCK') AS waits,
+            countIf(event_name = 'TLOCK' AND duration_sec > 0) AS measured_waits,
             countIf(event_name = 'TTIMEOUT') AS timeouts,
             countIf(event_name = 'TDEADLOCK') AS deadlocks,
-            sumIf(duration_sec, event_name = 'TLOCK' AND duration_sec > 0) AS wait_sec
+            sumIf(duration_sec, event_name = 'TLOCK' AND duration_sec > 0) AS wait_sec,
+            maxIf(tuple(duration_sec, toUnixTimestamp64Micro(timestamp), waiter_id, waitConnections, worker),
+                  role != 'summary') AS resource_sample
         FROM (
-            SELECT event_name, timestamp, duration_sec, extract(directory_name, '[^/]+$') AS worker
-            FROM log_1c.{{table:Identifier}}
-            PREWHERE timestamp >= fromUnixTimestamp64Micro({{window_start:Int64}})
-                 AND timestamp < fromUnixTimestamp64Micro({{window_end:Int64}})
-                 AND event_name IN ('TLOCK', 'TTIMEOUT', 'TDEADLOCK')
-            WHERE event_name != 'TLOCK' OR {WAIT_CONDITION}
-            GROUP BY {EVENT_KEY}
+            SELECT timestamp >= fromUnixTimestamp64Micro({{start:Int64}}) AS is_current,
+                   timestamp, event_name, duration_sec, waitConnections, worker,
+                   if(p_processName = '', worker, p_processName) AS connection_scope,
+                   ifNull(t_connectID, toUInt32(0)) AS waiter_id,
+                   arrayDistinct(arrayFilter(id -> id > 0, arrayMap(
+                       value -> ifNull(accurateCastOrNull(value, 'UInt32'), toUInt32(0)),
+                       extractAll(waitConnections, '[0-9]+')
+                   ))) AS blockers
+            FROM (
+                SELECT event_name, timestamp, duration_sec, p_processName, t_connectID, waitConnections,
+                       extract(directory_name, '[^/]+$') AS worker
+                FROM log_1c.{{table:Identifier}}
+                PREWHERE timestamp >= fromUnixTimestamp64Micro({{window_start:Int64}})
+                     AND timestamp < fromUnixTimestamp64Micro({{window_end:Int64}})
+                     AND event_name IN ('TLOCK', 'TTIMEOUT', 'TDEADLOCK')
+                WHERE event_name != 'TLOCK' OR {WAIT_CONDITION}
+                GROUP BY {EVENT_KEY}
+            )
         )
-        GROUP BY is_current
+        ARRAY JOIN arrayConcat([('summary', '', toUInt32(0))], if(is_current AND event_name = 'TLOCK',
+            arrayConcat(
+                arrayMap(id -> ('victims', connection_scope, id), arrayFilter(id -> id > 0, [waiter_id])),
+                arrayMap(id -> ('blockers', connection_scope, id), blockers)
+            ), []
+        )) AS participant
+        GROUP BY is_current, role, scope, connection_id
     """, {"window_start": epoch_us(window_start), "window_end": epoch_us(window_end), "start": epoch_us(start)})
 
 
 def read_summary(client, table, previous_start, start, end):
     keys = (*KINDS, "wait_sec")
     periods = ({key: 0 for key in keys}, {key: 0 for key in keys})
+    connections = {"victims": {}, "blockers": {}}
     window_start = previous_start
     # Each deduplication key includes the timestamp, so adjacent windows can be summed.
     while window_start < end:
         window_end = min(window_start + timedelta(days=4), end)
         for row in read_summary_window(client, table, window_start, window_end, start):
-            totals = periods[row["is_current"]]
-            for key in keys:
-                totals[key] += row[key]
+            role = row["role"]
+            if role == "summary":
+                totals = periods[row["is_current"]]
+                for key in keys:
+                    totals[key] += row[key]
+            else:
+                scope, connection_id = row["scope"], row["connection_id"]
+                sample = tuple(row["resource_sample"])
+                totals = connections[role].setdefault((scope, connection_id), {
+                    "scope": scope, "connection_id": connection_id, "waits": 0, "wait_sec": 0.0,
+                    "measured_waits": 0, "resource_sample": sample,
+                })
+                totals["waits"] += row["waits"]
+                totals["wait_sec"] += row["wait_sec"]
+                totals["measured_waits"] += row["measured_waits"]
+                totals["resource_sample"] = max(totals["resource_sample"], sample)
         window_start = window_end
-    return periods[1], periods[0]
+    rankings = {
+        role: nsmallest(5, entries.values(), key=lambda row: (
+            -row["waits"], -row["wait_sec"], row["scope"], row["connection_id"]
+        ))
+        for role, entries in connections.items()
+    }
+    for entries in rankings.values():
+        for item in entries:
+            measured = item.pop("measured_waits")
+            item["avg_wait_sec"] = item["wait_sec"] / measured if measured else None
+            item["max_wait_sec"] = item["resource_sample"][0] if measured else None
+    attach_rank_resources(client, table, rankings)
+    return periods[1], periods[0], rankings
+
+
+def attach_rank_resources(client, table, rankings):
+    entries = [item for role in rankings.values() for item in role]
+    if not entries:
+        return
+    timestamps = sorted({item["resource_sample"][1] for item in entries})
+    rows = query_rows(client, table, f"""
+        SELECT toUnixTimestamp64Micro(timestamp) AS event_us, duration_sec,
+               ifNull(t_connectID, toUInt32(0)) AS waiter_id, waitConnections,
+               p_processName, extract(directory_name, '[^/]+$') AS worker, locks
+        FROM log_1c.{{table:Identifier}}
+        PREWHERE timestamp IN (
+            SELECT fromUnixTimestamp64Micro(arrayJoin({{timestamps:Array(Int64)}}))
+        ) AND event_name = 'TLOCK'
+        WHERE {WAIT_CONDITION} AND trimBoth(locks) != ''
+        ORDER BY {EVENT_TIE_ORDER}
+    """, {"timestamps": timestamps})
+    samples = {}
+    for row in rows:
+        key = (row["duration_sec"], row["event_us"], row["waiter_id"], row["waitConnections"], row["worker"])
+        scope = row["p_processName"] or row["worker"]
+        samples.setdefault((scope, key), row)
+    for role, items in rankings.items():
+        for item in items:
+            sample = samples.get((item["scope"], item.pop("resource_sample")))
+            item["resource"] = None
+            if sample:
+                own_lock = read_rank_blocker_lock(client, table, sample, item["connection_id"]) if role == "blockers" else None
+                item["resource"] = {
+                    "text": own_lock or sample["locks"],
+                    "source": "blocker" if own_lock else "wait",
+                }
+
+
+def read_rank_blocker_lock(client, table, wait, blocker_id):
+    resource = wait["locks"]
+    # A shared and an exclusive lock can refer to the same resource. Keep all key values intact.
+    field = re.match(r"^\s*\S+\s+(Exclusive|Shared)(?=\s|$)", resource)
+    variants = [resource]
+    if field:
+        start, end = field.span(1)
+        other_mode = "Shared" if field.group(1) == "Exclusive" else "Exclusive"
+        variants.append(resource[:start] + other_mode + resource[end:])
+    duration_us = max(0, round(wait["duration_sec"] * 1_000_000))
+    rows = query_rows(client, table, """
+        SELECT locks
+        FROM log_1c.{table:Identifier}
+        PREWHERE timestamp >= fromUnixTimestamp64Micro({start:Int64})
+             AND timestamp < fromUnixTimestamp64Micro({end:Int64})
+             AND event_name = 'TLOCK' AND t_connectID = {blocker:UInt32}
+        WHERE p_processName = {process:String}
+          AND (p_processName != '' OR extract(directory_name, '[^/]+$') = {worker:String})
+          AND trimBoth(waitConnections) = '' AND locks IN {variants:Array(String)}
+        ORDER BY timestamp DESC
+        LIMIT 1
+    """, {
+        "start": wait["event_us"] - duration_us - WINDOW_BEFORE_SEC * 1_000_000,
+        "end": wait["event_us"], "blocker": blocker_id, "process": wait["p_processName"],
+        "worker": wait["worker"], "variants": variants,
+    })
+    return rows[0]["locks"] if rows else None
 
 
 def read_related(client, table, event, ids, before):
@@ -224,7 +336,7 @@ def related_wait(event, timeline):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def read_event(client, table, event_us, directory, source, line):
+def read_log_record(client, table, event_us, directory, source, line):
     rows = query_rows(client, table, f"""
         SELECT {EVENT_COLUMNS}, {DETAIL_COLUMNS}
         FROM log_1c.{{table:Identifier}}
@@ -234,10 +346,26 @@ def read_event(client, table, event_us, directory, source, line):
           AND line_number = {{line:UInt64}}
         LIMIT 1
     """, {"event_us": event_us, "directory": directory, "source": source, "line": line})
-    if not rows:
-        return None
+    return serialize(rows[0]) if rows else None
 
-    event = serialize(rows[0])
+
+def read_blocker(client, table, event, blocker_id):
+    if event["event_name"] != "TLOCK" or blocker_id not in event["blocker_ids"]:
+        return None
+    before = read_related(client, table, event, [blocker_id], before=True)
+    after = read_related(client, table, event, [blocker_id], before=False)
+    return {
+        "blocker_id": blocker_id,
+        "wait": event,
+        "events": [serialize(row) for row in [*reversed(before[:80]), *after[:40]]],
+        "timeline_limited": len(before) > 80 or len(after) > 40,
+        "before_sec": WINDOW_BEFORE_SEC,
+        "after_sec": WINDOW_AFTER_SEC,
+    }
+
+
+def read_event(client, table, event):
+    event_us = int(event["event_us"])
     ids = set(event["blocker_ids"])
     if event["t_connectID"] is not None:
         ids.add(event["t_connectID"])

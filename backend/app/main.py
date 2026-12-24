@@ -747,7 +747,7 @@ def lock_summary(
     start, end = lock_period(client, table, date_from, date_to)
     previous_start = start - (end - start)
     try:
-        current, previous = journal_locks.read_summary(client, table, previous_start, start, end)
+        current, previous, rankings = journal_locks.read_summary(client, table, previous_start, start, end)
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Не удалось загрузить показатели ТЖ {LOCK_LABELS[system]}.") from exc
     return {
@@ -755,6 +755,7 @@ def lock_summary(
         "date_to": end.isoformat(),
         "previous_date_from": previous_start.isoformat(),
         "previous_date_to": start.isoformat(),
+        "rankings": rankings,
         "metrics": {
             key: metric(current.get(key), previous.get(key))
             for key in (*journal_locks.KINDS, "wait_sec")
@@ -769,15 +770,24 @@ def lock_event(
     directory: str = Query(max_length=1024),
     source: str = Query(max_length=1024),
     line: int = Query(ge=0, le=2**64 - 1),
+    blocker_id: int | None = Query(None, ge=1, le=2**32 - 1),
     client=Depends(get_clickhouse_client),
 ):
+    table = journal_locks.TABLES[system]
     try:
-        result = journal_locks.read_event(client, journal_locks.TABLES[system], event_us, directory, source, line)
+        event = journal_locks.read_log_record(client, table, event_us, directory, source, line)
+        if event is None:
+            raise HTTPException(status_code=404, detail="Событие отсутствует в журнале.")
+        if blocker_id is None:
+            return journal_locks.read_event(client, table, event)
+        blocker = journal_locks.read_blocker(client, table, event, blocker_id)
+        if blocker is None:
+            raise HTTPException(status_code=404, detail="Соединение отсутствует среди захватчиков этого ожидания.")
+        return blocker
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Не удалось загрузить детали события ТЖ {LOCK_LABELS[system]}.") from exc
-    if result is None:
-        raise HTTPException(status_code=404, detail="Событие отсутствует в журнале.")
-    return result
 
 
 PAGE_TITLES = {
