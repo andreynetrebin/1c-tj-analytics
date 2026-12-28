@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>Ошибки ТСД · 1C TJ Analytics</title>
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=table-controls">
   <script src="/assets/js/layout.js" defer></script>
-  <script src="/assets/js/wms_errors.js" defer></script>
+  <script src="/assets/js/dashboard_controls.js" defer></script>
+  <script src="/assets/js/wms_errors.js?v=table-controls" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -24,11 +25,12 @@
         <a class="period-button" href="/wms_tsd">Запросы и ответы</a>
         <a class="period-button active" href="/wms_tsd/errors" aria-current="page">Ошибки ТСД</a>
         <a class="period-button" href="/wms_tsd/axelot">Логи Axelot (Демо)</a>
-        <a class="period-button" href="/wms_tsd/journal-demo">Полные логи ЖР (Демо)</a>
+        <a class="period-button" href="/wms_tsd/journal-demo">Полные логи ЖР</a>
       </nav>
 
       <section class="panel period-panel" aria-label="Фильтры ошибок ТСД">
         <form class="custom-period wms-errors-filters" id="tsd-error-filters">
+          <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
           <label>Начало периода<input name="date_from" type="datetime-local"></label>
           <label>Конец периода<input name="date_to" type="datetime-local"></label>
           <label>Метод<select name="method"><option value="">Все методы</option></select></label>
@@ -47,12 +49,12 @@
           <p id="tsd-error-list-status" class="error-message" role="alert" hidden></p>
           <div class="table-scroll">
             <table class="wms-table wms-errors-table">
-              <thead>
+              <thead id="tsd-error-headings">
                 <tr>
-                  <th scope="col">Время</th>
-                  <th scope="col">Метод</th>
-                  <th scope="col">ТСД</th>
-                  <th scope="col">Ошибка</th>
+                  <th scope="col" data-column="event_ts">Время</th>
+                  <th scope="col" data-column="method">Метод</th>
+                  <th scope="col" data-column="device">ТСД</th>
+                  <th scope="col" data-column="comment_raw">Ошибка</th>
                 </tr>
               </thead>
               <tbody id="tsd-error-rows"></tbody>

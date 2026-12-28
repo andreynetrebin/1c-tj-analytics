@@ -19,6 +19,10 @@
   let offset = 0;
   let listRequest;
   let selectedTrigger;
+  const sort = dashboardControls.sortHeaders(byId("tsd-error-headings"), "event_ts", "desc", () => {
+    offset = 0;
+    loadList();
+  });
 
   function node(tag, value, className) {
     const element = document.createElement(tag);
@@ -108,6 +112,8 @@
     const params = new URLSearchParams(filters);
     params.set("start", offset);
     params.set("length", pageSize);
+    params.set("order_by", sort.field);
+    params.set("order_dir", sort.direction);
     try {
       const { data, total } = await get(`${api}?${params}`, request.signal);
       if (request.signal.aborted) return;
@@ -141,11 +147,15 @@
     }
   }
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  function applyFilters() {
     filters = new URLSearchParams([...new FormData(form)].filter(([, value]) => value.trim()));
     offset = 0;
     loadList();
+  }
+  dashboardControls.periodPresets(form, applyFilters);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyFilters();
   });
   prev.addEventListener("click", () => { offset -= pageSize; loadList(); });
   next.addEventListener("click", () => { offset += pageSize; loadList(); });

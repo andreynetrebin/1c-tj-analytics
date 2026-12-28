@@ -94,6 +94,7 @@ h1 { margin: 0; color: #f8fafc; font-size: clamp(25px, 3vw, 34px); font-weight: 
 .period-panel h2, .charts-toolbar h2 { margin: 0; color: #f1f5f9; font-size: 15px; }
 .period-panel-heading p { margin: 6px 0 0; color: #94a3b8; font-size: 11px; }
 .custom-period { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.custom-period .wms-period-presets { flex: 1 0 100%; }
 .custom-period label { display: grid; gap: 6px; color: #94a3b8; font-size: 11px; }
 .custom-period input { min-height: 36px; padding: 7px 9px; border: 1px solid #334155; border-radius: 7px; background: #0d1728; color: #e5e7eb; color-scheme: dark; font: inherit; font-size: 12px; }
 .apply-period-button { min-height: 36px; padding: 8px 14px; border: 1px solid #3b82f6; border-radius: 7px; background: #1d4ed8; color: white; font: inherit; font-size: 11px; cursor: pointer; }
@@ -411,8 +412,7 @@ body.sidebar-collapsed .main-content { margin-left:68px; }
   text-align: left;
   cursor: pointer;
 }
-.locks-sort:hover, .locks-table th[aria-sort] .sort-indicator,
-.wms-demo-log-workspace th[aria-sort] .sort-indicator { color: #93c5fd; }
+.locks-sort:hover, th[aria-sort] .locks-sort .sort-indicator { color: #93c5fd; }
 .locks-sort:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 .locks-sort .sort-indicator { margin-left: 0; }
 .locks-kpi .metric-card { min-height: 120px; }

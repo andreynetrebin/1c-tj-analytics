@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>{{DEMO_TITLE}} · 1C TJ Analytics</title>
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=table-controls">
   <script src="/assets/js/layout.js" defer></script>
-  <script src="/assets/js/wms_demo_logs.js" defer></script>
+  <script src="/assets/js/dashboard_controls.js" defer></script>
+  <script src="/assets/js/wms_demo_logs.js?v=table-controls" defer></script>
 </head>
 <body data-demo-source="{{DEMO_SOURCE}}">
   <div class="app-shell">
@@ -24,11 +25,12 @@
         <a class="period-button" href="/wms_tsd">Запросы и ответы</a>
         <a class="period-button" href="/wms_tsd/errors">Ошибки ТСД</a>
         <a class="period-button" href="/wms_tsd/axelot" data-log-tab="axelot">Логи Axelot (Демо)</a>
-        <a class="period-button" href="/wms_tsd/journal-demo" data-log-tab="journal">Полные логи ЖР (Демо)</a>
+        <a class="period-button" href="/wms_tsd/journal-demo" data-log-tab="journal">Полные логи ЖР</a>
       </nav>
 
       <section class="panel period-panel" aria-label="Фильтры журнала">
         <form class="custom-period wms-errors-filters" id="demo-log-filters">
+          <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
           <label>Начало периода<input name="date_from" type="datetime-local" required></label>
           <label>Конец периода<input name="date_to" type="datetime-local" required></label>
           <label>Уровень<select name="level"><option value="">Все уровни</option></select></label>

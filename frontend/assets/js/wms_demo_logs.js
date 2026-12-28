@@ -4,7 +4,10 @@
   const columns = isAxelot ? [
     ["Время", "timestamp"], ["Уровень", "level"], ["Тип", "type"],
     ["Операция / IMEI", "operation"], ["Сообщение", "message"],
-  ] : [["Время"], ["Уровень"], ["Событие"], ["Пользователь"], ["Комментарий / данные"]];
+  ] : [
+    ["Время", "event_time"], ["Уровень", "severity"], ["Событие", "event_name"],
+    ["Пользователь", "user_name"], ["Комментарий / данные", "comment"],
+  ];
   const pageSize = 50;
   const number = new Intl.NumberFormat("ru-RU");
   const timestamp = new Intl.DateTimeFormat("ru-RU", {
@@ -32,8 +35,17 @@
   let listRequest;
   let detailRequest;
   let selectedTrigger;
-  let orderBy = "timestamp";
-  let orderDir = "desc";
+  const head = byId("demo-log-headings");
+  for (const [label, key] of columns) {
+    const heading = node("th", label);
+    heading.scope = "col";
+    heading.dataset.column = key;
+    head.append(heading);
+  }
+  const sort = dashboardControls.sortHeaders(head, columns[0][1], "desc", () => {
+    offset = 0;
+    loadList();
+  });
 
   function node(tag, value, className) {
     const element = document.createElement(tag);
@@ -208,10 +220,8 @@
     const params = new URLSearchParams(filters);
     params.set("offset", offset);
     params.set("limit", pageSize);
-    if (isAxelot) {
-      params.set("order_by", orderBy);
-      params.set("order_dir", orderDir);
-    }
+    params.set("order_by", sort.field);
+    params.set("order_dir", sort.direction);
     try {
       const data = await get(`${api}?${params}`, request.signal);
       if (request.signal.aborted) return;
@@ -251,44 +261,15 @@
     }
   }
 
-  function buildHeadings() {
-    const head = byId("demo-log-headings");
-    for (const [label, key] of columns) {
-      const heading = node("th");
-      heading.scope = "col";
-      if (!key) {
-        heading.textContent = label;
-      } else {
-        const button = node("button", undefined, "locks-sort");
-        button.type = "button";
-        button.dataset.sortKey = key;
-        const indicator = node("span", key === orderBy ? "▼" : "↕", "sort-indicator");
-        indicator.setAttribute("aria-hidden", "true");
-        button.append(node("span", label), indicator);
-        heading.append(button);
-        if (key === orderBy) heading.setAttribute("aria-sort", "descending");
-        button.addEventListener("click", () => {
-          orderDir = orderBy === key && orderDir === "asc" ? "desc" : "asc";
-          orderBy = key;
-          for (const header of head.cells) {
-            const active = header === heading;
-            if (active) header.setAttribute("aria-sort", orderDir === "asc" ? "ascending" : "descending");
-            else header.removeAttribute("aria-sort");
-            header.querySelector(".sort-indicator").textContent = active ? (orderDir === "asc" ? "▲" : "▼") : "↕";
-          }
-          offset = 0;
-          loadList();
-        });
-      }
-      head.append(heading);
-    }
-  }
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  function applyFilters() {
     filters = new URLSearchParams([...new FormData(form)].filter(([, value]) => value.trim()));
     offset = 0;
     loadList();
+  }
+  dashboardControls.periodPresets(form, applyFilters);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyFilters();
   });
   prev.addEventListener("click", () => { offset -= pageSize; loadList(); });
   next.addEventListener("click", () => { offset += pageSize; loadList(); });
@@ -303,7 +284,6 @@
   currentTab.setAttribute("aria-current", "page");
   byId("demo-log-event-filter").textContent = isAxelot ? "Тип события" : "Событие";
   form.elements.search.placeholder = isAxelot ? "Сообщение, операция, IMEI, ID…" : "Комментарий, пользователь, событие…";
-  buildHeadings();
   loadOptions();
   loadList();
 })();

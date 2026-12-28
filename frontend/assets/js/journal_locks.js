@@ -30,6 +30,11 @@
   const kpiPeriod = byId("locks-kpi-period");
   const kpiError = byId("locks-kpi-error");
   const rankingBodies = { victims: byId("locks-victims"), blockers: byId("locks-blockers") };
+  const rankingRows = { victims: [], blockers: [] };
+  const rankingSorts = Object.fromEntries(Object.entries(rankingBodies).map(([role, body]) => [
+    role, dashboardControls.sortHeaders(body.closest("table").tHead, "waits", "desc", () => renderRanking(role)),
+  ]));
+  const rankingCollator = new Intl.Collator("ru", { numeric: true });
   const types = [...document.querySelectorAll("[data-kind]")];
   const sortButtons = [...document.querySelectorAll("[data-lock-sort]")];
   let kind = "waits";
@@ -152,24 +157,34 @@
       );
       return card;
     }));
-    for (const [role, body] of Object.entries(rankingBodies)) {
-      const entries = data.rankings[role];
-      if (!entries.length) {
-        rankingMessage(body, "За выбранный период нет данных.");
-        continue;
-      }
-      body.replaceChildren(...entries.map((item) => {
-        const row = node("tr");
-        const connection = node("td", String(item.connection_id));
-        if (item.scope) connection.append(node("small", item.scope));
-        row.append(
-          connection, node("td", number.format(item.waits)), node("td", duration(item.wait_sec, "")),
-          node("td", duration(item.avg_wait_sec, "")), node("td", duration(item.max_wait_sec, "")),
-          rankingResource(item.resource, role),
-        );
-        return row;
-      }));
+    for (const role of Object.keys(rankingBodies)) {
+      rankingRows[role] = data.rankings[role];
+      renderRanking(role);
     }
+  }
+
+  function renderRanking(role) {
+    const body = rankingBodies[role];
+    const { field, direction } = rankingSorts[role];
+    const value = (item) => field === "resource" ? item.resource?.text : item[field];
+    const entries = [...rankingRows[role]].sort((a, b) => {
+      const left = value(a), right = value(b);
+      if (left == null || right == null) return Number(left == null) - Number(right == null);
+      const comparison = typeof left === "number" ? left - right : rankingCollator.compare(left, right);
+      return direction === "asc" ? comparison : -comparison;
+    });
+    if (!entries.length) return;
+    body.replaceChildren(...entries.map((item) => {
+      const row = node("tr");
+      const connection = node("td", String(item.connection_id));
+      if (item.scope) connection.append(node("small", item.scope));
+      row.append(
+        connection, node("td", number.format(item.waits)), node("td", duration(item.wait_sec, "")),
+        node("td", duration(item.avg_wait_sec, "")), node("td", duration(item.max_wait_sec, "")),
+        rankingResource(item.resource, role),
+      );
+      return row;
+    }));
   }
 
   function rankingResource(resource, role) {
@@ -211,10 +226,18 @@
     kpiPeriod.textContent = "Загрузка показателей…";
     kpiCards.replaceChildren();
     kpiError.hidden = true;
-    for (const body of Object.values(rankingBodies)) rankingMessage(body, "Загрузка…");
+    for (const [role, body] of Object.entries(rankingBodies)) {
+      rankingRows[role] = [];
+      rankingMessage(body, "Загрузка…");
+    }
     try {
       const summary = await get(`${api}/summary`, period, request.signal);
-      if (!request.signal.aborted) renderSummary(summary);
+      if (!request.signal.aborted) {
+        renderSummary(summary);
+        for (const [role, body] of Object.entries(rankingBodies)) {
+          if (!rankingRows[role].length) rankingMessage(body, "За выбранный период нет данных.");
+        }
+      }
     } catch (failure) {
       if (request.signal.aborted) return;
       summaryKey = undefined;
@@ -446,13 +469,17 @@
     }
   }
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  function applyPeriod() {
     period = Object.fromEntries(new FormData(form));
     offset = 0;
     summaryKey = undefined;
     loadSummary();
     load();
+  }
+  dashboardControls.periodPresets(form, applyPeriod);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyPeriod();
   });
   for (const button of types) {
     button.addEventListener("click", () => {
