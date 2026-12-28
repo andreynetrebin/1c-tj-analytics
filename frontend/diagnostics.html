@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>{{TITLE}} · 1C TJ Analytics</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/diagnostics.css">
+  <script src="/assets/js/layout.js?v=diagnostics" defer></script>
+  <script src="/assets/js/dashboard_controls.js" defer></script>
+  <script src="/assets/js/diagnostics.js" defer></script>
+</head>
+<body data-diagnostics-view="{{VIEW}}">
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar"></aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1>{{TITLE}}</h1>
+          <p class="subtitle">Технологический журнал 1С · время по Москве</p>
+        </div>
+      </header>
+
+      <section class="panel period-panel" aria-label="Фильтры технологического журнала">
+        <form class="diagnostics-form" id="diagnostics-filters">
+          <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
+          <label>Система
+            <select name="system"><option value="wms">WMS</option><option value="ut">УТ</option></select>
+          </label>
+          <label>Начало периода<input type="datetime-local" name="date_from"></label>
+          <label>Конец периода<input type="datetime-local" name="date_to"></label>
+          <label>Тип события<input name="event_name" maxlength="80" placeholder="Например, DBMSSQL"></label>
+          <label>Длительность от, с<input type="number" name="min_sec" min="0" step="any"></label>
+          <label data-explorer>Сеанс<input name="session" maxlength="128"></label>
+          <label data-explorer>Соединение<input type="number" name="connection" min="0" max="4294967295" step="1"></label>
+          <label data-explorer>Пользователь<input name="user" maxlength="256"></label>
+          <label data-explorer class="diagnostics-search">Поиск по тексту
+            <input name="search" type="search" maxlength="300" placeholder="Контекст, SQL, исключение или операция">
+          </label>
+          <button type="submit" class="apply-period-button">Применить</button>
+        </form>
+      </section>
+
+      <section id="performance-summary" aria-labelledby="performance-title" hidden>
+        <div class="charts-toolbar">
+          <div>
+            <h2 id="performance-title">Длительность событий</h2>
+            <p>Учитываются события с положительной длительностью. P95 — время, в которое укладывается примерно 95% таких событий.</p>
+          </div>
+        </div>
+        <p id="performance-status" class="subtitle" role="status"></p>
+        <div id="performance-metrics" class="metrics-grid"></div>
+        <div id="performance-chart" class="panel diagnostics-chart" hidden>
+          <h2>Динамика P95</h2>
+          <p id="performance-chart-caption" class="subtitle"></p>
+          <div id="performance-bars" class="diagnostics-bars" aria-hidden="true"></div>
+          <div id="performance-axis" class="diagnostics-axis" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <div class="wms-workspace-grid diagnostics-workspace">
+        <section class="panel wms-table-panel" aria-labelledby="diagnostics-table-title">
+          <div class="panel-heading">
+            <h2 id="diagnostics-table-title">События ТЖ</h2>
+          </div>
+          <p id="diagnostics-error" class="error-message" role="alert" hidden></p>
+          <div class="table-scroll">
+            <table class="wms-table locks-table" aria-labelledby="diagnostics-table-title">
+              <thead id="diagnostics-head"><tr>
+                <th scope="col" data-column="timestamp">Время записи</th>
+                <th scope="col" data-column="event_name">Событие</th>
+                <th scope="col" data-column="duration_sec">Длительность, с</th>
+                <th scope="col" data-column="session">Сеанс</th>
+                <th scope="col" data-column="connection">Соединение</th>
+                <th scope="col" data-column="user">Пользователь</th>
+                <th scope="col" data-column="operation">Операция</th>
+              </tr></thead>
+              <tbody id="diagnostics-rows"></tbody>
+            </table>
+          </div>
+          <div class="wms-pagination">
+            <span id="diagnostics-pagination" role="status"></span>
+            <div>
+              <button type="button" class="refresh-button" id="diagnostics-prev" disabled>Назад</button>
+              <button type="button" class="refresh-button" id="diagnostics-next" disabled>Далее</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel wms-detail-panel locks-inspector" id="diagnostics-detail" aria-labelledby="diagnostics-detail-title" hidden>
+          <div class="panel-heading">
+            <h2 id="diagnostics-detail-title">Детали события</h2>
+            <button type="button" class="refresh-button" id="diagnostics-close">Закрыть</button>
+          </div>
+          <div id="diagnostics-detail-content" aria-live="polite"></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

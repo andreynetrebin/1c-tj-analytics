@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import axelot_logs, journal_demo_logs, journal_locks
+from . import axelot_logs, journal_demo_logs, journal_locks, tech_diagnostics
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 PROJECT_DIR = BACKEND_DIR.parent
@@ -815,9 +815,10 @@ PAGE_TITLES = {
 def section_page(section: str):
     if section not in PAGE_TITLES:
         raise HTTPException(status_code=404, detail="Страница не найдена")
-    template = (FRONTEND_DIR / "placeholder.html").read_text(encoding="utf-8")
-    page = template.replace("{{TITLE}}", PAGE_TITLES[section])
+    template = (FRONTEND_DIR / "diagnostics.html").read_text(encoding="utf-8")
+    page = template.replace("{{TITLE}}", PAGE_TITLES[section]).replace("{{VIEW}}", section)
     return HTMLResponse(page)
 
 
+app.include_router(tech_diagnostics.create_router(get_clickhouse_client, parse_local_datetime))
 app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets", check_dir=False), name="assets")

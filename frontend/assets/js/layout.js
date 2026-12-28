@@ -3,8 +3,8 @@
     { href: "/wms_tsd", label: "События ТСД WMS", section: true },
     { href: "/locks", label: "Блокировки WMS", short: "WMS" },
     { href: "/locks/ut", label: "Блокировки УТ", short: "УТ" },
-    { href: "/performance", label: "Производительность", soon: true },
-    { href: "/events", label: "Исследователь событий", soon: true },
+    { href: "/performance", label: "Производительность" },
+    { href: "/events", label: "Исследователь событий" },
   ];
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -49,12 +49,7 @@
       link.textContent = item.label;
       link.dataset.short = item.short || (item.label === "События ТСД WMS" ? "ТСД" : item.label.slice(0, 1));
       link.title = item.label;
-      if (item.soon) {
-        const badge = document.createElement("span");
-        badge.textContent = "скоро";
-        link.appendChild(document.createTextNode(" "));
-        link.appendChild(badge);
-      }
+      if (active) link.setAttribute("aria-current", "page");
       nav.appendChild(link);
     });
 

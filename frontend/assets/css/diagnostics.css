@@ -1,0 +1,45 @@
+.diagnostics-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.diagnostics-form .wms-period-presets { grid-column: 1 / -1; }
+.diagnostics-form label { display: grid; gap: 6px; min-width: 0; color: #94a3b8; font-size: 12px; }
+.diagnostics-form input, .diagnostics-form select {
+  width: 100%; min-width: 0; min-height: 34px; padding: 6px 9px;
+  font: inherit; color: #e5e7eb; color-scheme: dark;
+  background: #0d1728; border: 1px solid #334155; border-radius: 7px;
+}
+.diagnostics-form .apply-period-button { justify-self: start; }
+.diagnostics-workspace:has(.wms-detail-panel[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.diagnostics-workspace .wms-table { min-width: 660px; }
+.diagnostics-workspace td:last-child { white-space: normal; overflow-wrap: anywhere; min-width: 112px; }
+.diagnostics-workspace dl {
+  display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr);
+  gap: 7px 12px; font-size: 12px;
+}
+.diagnostics-workspace dt { color: #94a3b8; }
+.diagnostics-workspace dd { margin: 0; overflow-wrap: anywhere; }
+.diagnostics-workspace a { color: #93c5fd; }
+.diagnostics-workspace .wms-json-grid { grid-template-columns: 1fr; }
+.diagnostics-workspace .wms-json-grid pre { min-height: 0; }
+.diagnostics-chart { margin-bottom: 18px; }
+.diagnostics-chart h2 { margin: 0; font-size: 15px; }
+.diagnostics-chart .subtitle { margin: 6px 0 12px; }
+.diagnostics-bars {
+  display: grid; align-items: end; gap: 1px; min-height: 110px;
+  background: repeating-linear-gradient(to top, #263449 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid #334155;
+}
+.diagnostics-bars span {
+  min-height: 1px; background: #5593ed; border-radius: 2px 2px 0 0;
+}
+.diagnostics-bars span:hover { background: #a6cbff; }
+.diagnostics-axis {
+  display: flex; justify-content: space-between; gap: 8px; padding-top: 6px;
+  color: #94a3b8; font-size: 11px;
+}
+@media (min-width: 620px) {
+  .diagnostics-search { grid-column: span 2; }
+}
