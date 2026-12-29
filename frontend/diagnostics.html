@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>{{TITLE}} · 1C TJ Analytics</title>
-  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/style.css?v=analysis">
   <link rel="stylesheet" href="/assets/css/diagnostics.css?v=insights-help">
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
-  <script src="/assets/js/dashboard_controls.js" defer></script>
+  <script src="/assets/js/dashboard_controls.js?v=seconds" defer></script>
   <script src="/assets/js/insights.js?v=insights" defer></script>
-  <script src="/assets/js/diagnostics.js?v=insights" defer></script>
+  <script src="/assets/js/analysis_controls.js?v=analysis" defer></script>
+  <script src="/assets/js/diagnostics.js?v=analysis" defer></script>
 </head>
 <body data-diagnostics-view="{{VIEW}}">
   <div class="app-shell">
@@ -29,8 +30,8 @@
           <label>Система
             <select name="system"><option value="wms">WMS</option><option value="ut">УТ</option></select>
           </label>
-          <label>Начало периода<input type="datetime-local" name="date_from"></label>
-          <label>Конец периода<input type="datetime-local" name="date_to"></label>
+          <label>Начало периода<input type="datetime-local" step="1" name="date_from"></label>
+          <label>Конец периода<input type="datetime-local" step="1" name="date_to"></label>
           <label>Группа событий
             <select name="family">
               <option value="signals">Диагностика</option><option value="all">Все события ТЖ</option>
@@ -70,8 +71,8 @@
             <label>Система
               <select name="system"><option value="wms">WMS</option><option value="ut">УТ</option></select>
             </label>
-            <label>Начало периода<input type="datetime-local" name="date_from"></label>
-            <label>Конец периода<input type="datetime-local" name="date_to"></label>
+            <label>Начало периода<input type="datetime-local" step="1" name="date_from"></label>
+            <label>Конец периода<input type="datetime-local" step="1" name="date_to"></label>
             <label>Порог Apdex T, с<input type="number" name="target" min="0.001" max="3600" step="any" value="1" required aria-describedby="insights-target-hint">
               <small id="insights-target-hint">Целевое время одного вызова</small>
             </label>
@@ -150,6 +151,11 @@
           <div class="panel-heading">
             <div><h2 id="diagnostics-table-title">Лента событий ТЖ</h2>
             <p>«Длительность» — время события из ТЖ. «Ожидание» заполнено для TLOCK с указанным блокирующим соединением и положительной длительностью.</p></div>
+            <div class="wms-table-tools">
+              <button type="button" class="refresh-button" id="diagnostics-chronology">Сначала ранние</button>
+              <button type="button" class="refresh-button" id="diagnostics-refresh">Обновить</button>
+              <button type="button" class="refresh-button" id="diagnostics-export">Скачать CSV</button>
+            </div>
           </div>
           <p id="diagnostics-error" class="error-message" role="alert" hidden></p>
           <div class="table-scroll">
@@ -167,6 +173,7 @@
               <tbody id="diagnostics-rows"></tbody>
             </table>
           </div>
+          <p id="diagnostics-export-status" class="subtitle" role="status"></p>
           <div class="wms-pagination">
             <span id="diagnostics-pagination" role="status"></span>
             <div>

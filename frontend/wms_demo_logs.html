@@ -7,7 +7,7 @@
   <title>{{DEMO_TITLE}} · 1C TJ Analytics</title>
   <link rel="stylesheet" href="/assets/css/style.css?v=table-controls">
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
-  <script src="/assets/js/dashboard_controls.js" defer></script>
+  <script src="/assets/js/dashboard_controls.js?v=seconds" defer></script>
   <script src="/assets/js/wms_demo_logs.js?v=table-controls" defer></script>
 </head>
 <body data-demo-source="{{DEMO_SOURCE}}">
@@ -31,8 +31,8 @@
       <section class="panel period-panel" aria-label="Фильтры журнала">
         <form class="custom-period wms-errors-filters" id="demo-log-filters">
           <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
-          <label>Начало периода<input name="date_from" type="datetime-local" required></label>
-          <label>Конец периода<input name="date_to" type="datetime-local" required></label>
+          <label>Начало периода<input name="date_from" type="datetime-local" step="1" required></label>
+          <label>Конец периода<input name="date_to" type="datetime-local" step="1" required></label>
           <label>Уровень<select name="level"><option value="">Все уровни</option></select></label>
           <label><span id="demo-log-event-filter">Тип события</span><select name="event_type"><option value="">Все события</option></select></label>
           <label>Поиск<input name="search" type="search" maxlength="300"></label>

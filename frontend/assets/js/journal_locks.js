@@ -1,5 +1,7 @@
 (() => {
   const api = document.body.dataset.locksApi;
+  const { eventWindow, link, moscowInput, pageActions } = window.analysisControls;
+  const incoming = new URLSearchParams(location.search);
   const pageSize = 50;
   const kinds = {
     waits: ["Ожидания блокировок", "TLOCK с указанным блокирующим соединением."],
@@ -42,6 +44,8 @@
   let orderDir = "desc";
   let offset = 0;
   let period = {};
+  let filters = {};
+  let appliedList;
   let listRequest;
   let detailRequest;
   let selectedTrigger;
@@ -248,7 +252,7 @@
     }
   }
 
-  async function load() {
+  async function load(initialRecord) {
     listRequest?.abort();
     resetDetail();
     const request = new AbortController();
@@ -263,14 +267,16 @@
     byId("locks-connections-heading").textContent = kind === "deadlocks" ? "Участники · соединения" : "Блокирует · соединение";
     try {
       const result = await get(api, {
-        ...period, kind, offset, limit: pageSize, order_by: orderBy, order_dir: orderDir,
+        ...period, ...filters, kind, offset, limit: pageSize, order_by: orderBy, order_dir: orderDir,
       }, request.signal);
       if (request.signal.aborted) return;
       if (!period.date_from) {
-        period = { date_from: result.date_from.slice(0, 16), date_to: result.date_to.slice(0, 16) };
+        period = { date_from: moscowInput(result.date_from), date_to: moscowInput(result.date_to) };
         form.elements.date_from.value = period.date_from;
         form.elements.date_to.value = period.date_to;
       }
+      appliedList = { ...period, ...filters, kind, order_by: orderBy, order_dir: orderDir };
+      byId("locks-filter-note").hidden = !Object.keys(filters).length;
       loadSummary();
       if (result.events.length) {
         rows.replaceChildren(...result.events.map(renderRow));
@@ -279,6 +285,7 @@
         listMessage("За выбранный период события не найдены.");
       }
       next.disabled = !result.has_more;
+      if (initialRecord) openEvent(initialRecord, null, false);
     } catch (failure) {
       if (request.signal.aborted) return;
       error.hidden = false;
@@ -380,10 +387,26 @@
     return node("p", `За ${data.before_sec} с до выбранной записи и ${data.after_sec} с после неё.${suffix}`, "subtitle");
   }
 
+  function tsdLinks(event, kind, session = event.sessionID, connection = event.t_connectID) {
+    if (api !== "/api/wms/locks") return [];
+    const range = eventWindow(event.started_at, event.recorded_at);
+    if (!range) return [];
+    const params = {
+      ...range, lock_kind: kind, lock_event_us: event.event_us, lock_directory: event.directory_name,
+      lock_source: event.source_file, lock_line: event.line_number,
+    };
+    if (session) params.session_id = session;
+    else if (connection > 0) params.connection_id = connection;
+    const label = session ? "по сеансу" : connection > 0 ? "по соединению" : "по времени · предполагаемая связь";
+    const links = node("div", undefined, "wms-detail-links");
+    links.append(link("/wms_tsd", params, "Запросы ТСД " + label));
+    return [links];
+  }
+
   function renderDetail(data) {
     const event = data.event;
     const linked = data.related_wait;
-    const content = [timing(event, linked || event), eventFields(event), ...participantList(data)];
+    const content = [...tsdLinks(event, kind), timing(event, linked || event), eventFields(event), ...participantList(data)];
     if (event.deadlock_edges.length) {
       const edges = node("ul", undefined, "locks-participants");
       for (const edge of event.deadlock_edges) {
@@ -408,7 +431,9 @@
     const observed = (field) => [...new Set(data.events.map((event) => event[field]).filter(Boolean))].join(", ");
     const wait = node("div");
     wait.append(timing(data.wait), eventFields(data.wait));
+    const sessions = [...new Set(data.events.map((event) => event.sessionID).filter(Boolean))];
     const content = [
+      ...tsdLinks(data.wait, kind, sessions.length === 1 ? sessions[0] : "", data.blocker_id),
       labeledValues([
         ["Соединение", data.blocker_id],
         ["Инфобаза", data.wait.p_processName],
@@ -446,8 +471,8 @@
     detailRequest = request;
     clearSelection();
     selectedTrigger = trigger;
-    trigger.closest("tr").classList.add("selected");
-    trigger.setAttribute("aria-expanded", "true");
+    trigger?.closest("tr").classList.add("selected");
+    trigger?.setAttribute("aria-expanded", "true");
     inspector.hidden = false;
     detailTitle.textContent = blockerId === null ? `Детали ${event.event_name}` : `Захватчик · соединение ${blockerId}`;
     detail.replaceChildren(node("p", "Загрузка…"));
@@ -469,8 +494,15 @@
     }
   }
 
+  function readForm() {
+    const { date_from, date_to, ...fields } = Object.fromEntries(new FormData(form));
+    period = { date_from, date_to };
+    filters = Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim()));
+  }
+
   function applyPeriod() {
-    period = Object.fromEntries(new FormData(form));
+    if (!form.reportValidity()) return;
+    readForm();
     offset = 0;
     summaryKey = undefined;
     loadSummary();
@@ -525,5 +557,50 @@
     inspector.hidden = true;
     (trigger || rows.querySelector(".locks-event-trigger") || types.find((button) => button.classList.contains("active"))).focus();
   });
-  load();
+  byId("locks-refresh").addEventListener("click", applyPeriod);
+  pageActions("locks-export", "locks-export-status", "tech-locks.csv", [
+    ["Событие", "event_name"], ["Время записи", "recorded_at"], ["Начало ожидания", "started_at"],
+    ["Длительность, с", "duration_sec"], ["Сеанс", "sessionID"], ["Соединение", "t_connectID"],
+    ["Блокируют", (event) => involved(event).join(", ")], ["Рабочий процесс", "worker"],
+    ["Файл", "source_file"], ["Строка", "line_number"],
+  ], () => {
+    if (!appliedList) throw new Error("Сначала загрузите результаты.");
+    const params = { ...appliedList };
+    return async (offset, signal) => {
+      const data = await get(api, { ...params, limit: 100, offset }, signal);
+      return { rows: data.events, more: data.has_more };
+    };
+  });
+
+  for (const key of ["date_from", "date_to", "session", "connection", "min_sec"]) {
+    if (!incoming.has(key)) continue;
+    const value = incoming.get(key);
+    form.elements[key].value = key.startsWith("date_") ? moscowInput(value) : value;
+  }
+  if (Object.hasOwn(kinds, incoming.get("lock_kind"))) {
+    kind = incoming.get("lock_kind");
+    for (const button of types) {
+      const active = button.dataset.kind === kind;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active);
+    }
+  }
+  if (incoming.has("source_row_id")) {
+    const origin = byId("locks-origin");
+    origin.append(document.createTextNode(incoming.has("session") || incoming.has("connection")
+      ? "Поиск блокировок от запроса ТСД по идентификатору и времени. "
+      : "Предполагаемая связь с запросом ТСД по времени. "), link("/wms_tsd", {
+      date_from: incoming.get("date_from"), date_to: incoming.get("date_to"),
+      request_id: incoming.get("source_request_id"), pair_row: incoming.get("source_row_id"),
+    }, "Вернуться к исходному запросу ТСД"));
+    origin.hidden = false;
+  }
+  if (form.elements.date_from.value && form.elements.date_to.value) readForm();
+  const keys = ["lock_event_us", "lock_directory", "lock_source", "lock_line"];
+  const initial = keys.every((key) => incoming.has(key)) ? {
+    event_us: incoming.get(keys[0]), directory_name: incoming.get(keys[1]),
+    source_file: incoming.get(keys[2]), line_number: incoming.get(keys[3]),
+    event_name: { waits: "TLOCK", timeouts: "TTIMEOUT", deadlocks: "TDEADLOCK" }[kind],
+  } : undefined;
+  load(initial);
 })();

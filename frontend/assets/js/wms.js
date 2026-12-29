@@ -3,10 +3,14 @@
   let page = 0, totalRows = 0, pageSize = 50, filtersLoaded = false;
   let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;
   let sortBy = "request_ts", sortDir = "desc";
+  const { eventWindow, link, moscowInput, pageActions } = window.analysisControls;
+  const incoming = new URLSearchParams(location.search);
+  let detailRequest, dashboardRequest, filtersRequest, appliedParams;
+  let overlap = incoming.has("lock_event_us");
 
   function localInputValue(date) {
     const shifted = new Date(date.getTime() + 3 * 60 * 60 * 1000);
-    return shifted.toISOString().slice(0, 16);
+    return shifted.toISOString().slice(0, 19);
   }
   function setPeriod(period, reload = true) {
     const now = new Date();
@@ -39,6 +43,7 @@
   function addMulti(params, key, values) { values.forEach((value) => params.append(key, value)); }
   function buildParams(includePaging = false) {
     const params = new URLSearchParams();
+    if (overlap) params.set("overlap", "true");
     const from = $("wms-date-from").value, to = $("wms-date-to").value;
     if (from) params.set("date_from", from);
     if (to) params.set("date_to", to);
@@ -47,7 +52,10 @@
     addMulti(params, "action", selectedValues("wms-action"));
     if ($("wms-status").value) params.set("pair_status", $("wms-status").value);
     if ($("wms-min-ms").value) params.set("min_ms", $("wms-min-ms").value);
-    if ($("wms-request-id").value) params.set("request_id", $("wms-request-id").value);
+    for (const [param, id] of [["request_id", "wms-request-id"], ["session_id", "wms-session"], ["connection_id", "wms-connection"]]) {
+      const value = $(id).value.trim();
+      if (value) params.set(param, value);
+    }
     if ($("wms-search").value.trim()) params.set("search", $("wms-search").value.trim());
     if ($("wms-body-search").value.trim()) params.set("body_search", $("wms-body-search").value.trim());
     params.set("order_by", sortBy); params.set("order_dir", sortDir);
@@ -96,6 +104,14 @@
     addOptions("wms-device", data.devices || []);
     addOptions("wms-action", data.actions || []);
     setPeriod("24h", false);
+    if (incoming.has("date_from") && incoming.has("date_to")) {
+      $("wms-date-from").value = moscowInput(incoming.get("date_from"));
+      $("wms-date-to").value = moscowInput(incoming.get("date_to"));
+      markCustomPeriod();
+    }
+    for (const [param, id] of [["request_id", "wms-request-id"], ["session_id", "wms-session"], ["connection_id", "wms-connection"]]) {
+      if (incoming.has(param)) $(id).value = incoming.get(param);
+    }
     filtersLoaded = true;
   }
   async function refreshActions() {
@@ -149,10 +165,10 @@
     } else rows.forEach((item) => {
       const tr = document.createElement("tr");
       tr.tabIndex = 0;
-      tr.classList.toggle("selected", String(item.request_id) === String(selectedRequestId));
-      tr.addEventListener("click", () => loadDetail(item.request_id, tr));
+      tr.classList.toggle("selected", item.row_id === selectedRequestId);
+      tr.addEventListener("click", () => loadDetail(item, tr));
       tr.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); loadDetail(item.request_id, tr); }
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); loadDetail(item, tr); }
       });
       appendCell(tr,formatTimestamp(item.request_ts));
       appendCell(tr,formatTimestamp(item.response_ts));
@@ -160,7 +176,7 @@
       appendCell(tr,item.action);
       appendCell(tr,item.device);
       appendCell(tr,item.processing_ms);
-      appendCell(tr,item.request_id);
+      appendCell(tr,item.request_id_text);
       body.appendChild(tr);
     });
     const first = totalRows ? page * pageSize + 1 : 0, last = Math.min((page + 1) * pageSize,totalRows);
@@ -175,42 +191,88 @@
       if (indicator) indicator.textContent = active ? (sortDir === "asc" ? "▲" : "▼") : "↕";
     });
   }
-  async function loadSummary(params) {
-    const response = await fetch("/api/wms/summary?" + params.toString(),{cache:"no-store"});
+  async function loadSummary(params, signal) {
+    const response = await fetch("/api/wms/summary?" + params.toString(), {cache:"no-store", signal});
     const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Ошибка загрузки сводки WMS");
-    renderSummary(data);
-    updateFreshness(data.latest_data_ts);
+    if (!signal.aborted) {
+      renderSummary(data);
+      updateFreshness(data.latest_data_ts);
+    }
   }
-  async function loadPairs(params) {
-    const response = await fetch("/api/wms/pairs?" + params.toString(),{cache:"no-store"});
+  async function loadPairs(params, signal) {
+    const response = await fetch("/api/wms/pairs?" + params.toString(), {cache:"no-store", signal});
     const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Ошибка загрузки списка пар");
-    renderRows(data);
+    if (!signal.aborted) renderRows(data);
   }
   async function loadDashboard() {
     if (!$("wms-pairs-body")) return;
+    dashboardRequest?.abort();
+    const request = new AbortController();
+    dashboardRequest = request;
     setStatus("checking","Загрузка данных…"); $("wms-error").textContent = "";
     try {
-      if (!filtersLoaded) await loadFilters();
+      if (!filtersLoaded) {
+        filtersRequest ??= loadFilters().finally(() => { filtersRequest = null; });
+        await filtersRequest;
+      }
+      if (request.signal.aborted) return;
       const params = buildParams(false);
       const tableParams = buildParams(true);
-      await Promise.all([loadSummary(params),loadPairs(tableParams)]);
+      await Promise.all([loadSummary(params, request.signal), loadPairs(tableParams, request.signal)]);
+      if (request.signal.aborted) return;
+      appliedParams = params;
       setStatus("ok","ClickHouse подключён");
-    } catch (error) { setStatus("error","Ошибка загрузки"); $("wms-error").textContent = error.message; }
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setStatus("error","Ошибка загрузки");
+        $("wms-error").textContent = error.message;
+      }
+    }
   }
-  async function loadDetail(requestId, row) {
-    selectedRequestId = requestId;
+  function renderRelated(pair, requestId) {
+    const target = $("wms-related");
+    target.replaceChildren();
+    const range = eventWindow(pair.request_ts, pair.response_ts);
+    if (!range) return;
+    const session = pair.session_id || "";
+    const id = Number(pair.connection_id);
+    const connection = /^\d+$/.test(pair.connection_id || "") && id > 0 && id <= 4294967295 ? id : null;
+    const filters = session ? { session } : connection ? { connection } : {};
+    const source = { source_request_id: requestId, source_row_id: pair.row_id };
+    const mode = session ? "по сеансу" : connection ? "по соединению" : "по времени · предполагаемая связь";
+    target.append(link("/locks", { ...range, ...filters, ...source }, "Связанные блокировки " + mode),
+                  link("/events", { ...range, ...filters, family: "all", order: "asc" }, "Хронология ТЖ " + mode));
+    if (session && connection) {
+      target.append(link("/locks", { ...range, connection, ...source }, "Блокировки по соединению"));
+    }
+    const note = document.createElement("p");
+    note.className = "subtitle";
+    note.textContent = "Интервал включает минуту до и после запроса и ответа. Совпадения помогают найти причину задержки.";
+    target.append(note);
+  }
+
+  async function loadDetail(item, row) {
+    const requestId = item.request_id_text ?? item.request_id ?? 0;
+    selectedRequestId = item.row_id;
+    detailRequest?.abort();
+    const request = new AbortController();
+    detailRequest = request;
     $("wms-pairs-body").querySelectorAll("tr").forEach((tr) => tr.classList.remove("selected"));
     if (row) row.classList.add("selected");
     const panel = $("wms-detail"); panel.hidden = false;
-    $("wms-detail-title").textContent = "Запрос №" + requestId;
+    $("wms-detail-title").textContent = item.request_id_text == null && item.request_id == null ? "Запись ТСД" : "Запрос №" + requestId;
+    $("wms-related").replaceChildren();
     $("wms-request-json").textContent = "Загрузка…"; $("wms-response-json").textContent = "Загрузка…";
     try {
-      const response = await fetch("/api/wms/pairs/" + encodeURIComponent(requestId),{cache:"no-store"});
+      const params = new URLSearchParams({ row_id: item.row_id });
+      const response = await fetch("/api/wms/pairs/" + encodeURIComponent(requestId) + "?" + params,
+        {cache:"no-store", signal: request.signal});
       const data = await response.json(); if (!response.ok) throw new Error(data.detail || "Не удалось загрузить JSON");
-      if (String(selectedRequestId) !== String(requestId)) return;
+      if (request.signal.aborted) return;
+      renderRelated(data, data.request_id == null ? null : requestId);
       $("wms-request-json").textContent = prettyJson(data.request_body_json);
       $("wms-response-json").textContent = prettyJson(data.response_body_json);
-    } catch(error) { $("wms-request-json").textContent = error.message; $("wms-response-json").textContent = "—"; }
+    } catch(error) { if (!request.signal.aborted) { $("wms-request-json").textContent = error.message; $("wms-response-json").textContent = "—"; } }
   }
   function prettyJson(value) {
     if (value === null || value === undefined || value === "") return "Нет данных";
@@ -249,15 +311,17 @@
       markCustomPeriod();
       scheduleDashboard();
     }));
-    ["wms-action","wms-device","wms-status","wms-min-ms","wms-request-id"]
+    ["wms-action","wms-device","wms-status","wms-min-ms","wms-request-id","wms-session","wms-connection"]
       .forEach((id) => $(id).addEventListener("change", () => scheduleDashboard()));
     ["wms-search","wms-body-search"].forEach((id) => {
       $(id).addEventListener("input", () => scheduleDashboard(450));
     });
     $("wms-apply").addEventListener("click",() => {page=0;loadDashboard();});
     $("wms-reset").addEventListener("click",async () => {
+      overlap = false;
+      $("wms-origin").hidden = true;
       ["wms-method","wms-device","wms-action"].forEach((id) => Array.from($(id).options).forEach((option) => {option.selected=false;}));
-      ["wms-status","wms-min-ms","wms-request-id","wms-search","wms-body-search"].forEach((id) => {$(id).value="";});
+      ["wms-status","wms-min-ms","wms-request-id","wms-search","wms-body-search","wms-session","wms-connection"].forEach((id) => {$(id).value="";});
       setPeriod("24h", false);
       page=0;
       try { await refreshActions(); } catch(error) { $("wms-error").textContent = error.message; }
@@ -279,14 +343,41 @@
     $("wms-page-size").addEventListener("change",(event) => {pageSize=Number(event.target.value);page=0;loadDashboard();});
     $("wms-prev").addEventListener("click",() => {if(page>0){page-=1;loadDashboard();}});
     $("wms-next").addEventListener("click",() => {if((page+1)*pageSize<totalRows){page+=1;loadDashboard();}});
-    $("wms-detail-close").addEventListener("click",() => {$("wms-detail").hidden=true;});
+    $("wms-detail-close").addEventListener("click", () => { detailRequest?.abort(); $("wms-detail").hidden=true; });
+    $("wms-refresh").addEventListener("click", () => { page=0; loadDashboard(); });
+    pageActions("wms-export", "wms-export-status", "tsd-wms.csv", [
+      ["Запрос", "request_ts"], ["Ответ", "response_ts"], ["Метод", "method"], ["Action", "action"],
+      ["ТСД", "device"], ["Длительность, мс", "processing_ms"], ["ID запроса", "request_id_text"],
+      ["Сеанс", "session_id"], ["Соединение", "connection_id"], ["Статус", "pair_status"], ["Строка", "row_id"],
+    ], () => {
+      if (!appliedParams) throw new Error("Сначала загрузите результаты.");
+      const parameters = new URLSearchParams(appliedParams);
+      parameters.set("length", "500");
+      return async (offset, signal) => {
+        parameters.set("start", offset);
+        const response = await fetch("/api/wms/pairs?" + parameters, { signal, cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Ошибка экспорта.");
+        return { rows: data.data, more: offset + data.data.length < data.recordsFiltered };
+      };
+    });
     $("wms-copy-request").addEventListener("click",() => copyJson("wms-request-json","wms-copy-request"));
     $("wms-copy-response").addEventListener("click",() => copyJson("wms-response-json","wms-copy-response"));
 
-    // Первичная загрузка обязательна: не ждём нажатия кнопки «Применить фильтры».
-    // loadDashboard сначала загружает фильтры, выставляет период 24 часа,
-    // затем запрашивает сводку и таблицу.
-    loadDashboard();
+    if (incoming.has("lock_event_us")) {
+      const target = $("wms-origin");
+      const lockParams = Object.fromEntries([...incoming].filter(([key]) =>
+        ["date_from", "date_to", "lock_event_us", "lock_directory", "lock_source", "lock_line", "lock_kind"].includes(key)));
+      target.append(document.createTextNode(incoming.has("session_id") || incoming.has("connection_id")
+        ? "Поиск запросов ТСД по идентификатору и времени. "
+        : "Предполагаемая связь по времени. "), link("/locks", lockParams, "Вернуться к блокировке"));
+      target.hidden = false;
+    }
+    loadDashboard().then(() => {
+      if (incoming.has("pair_row")) loadDetail({
+        request_id_text: incoming.get("request_id"), row_id: incoming.get("pair_row"),
+      });
+    });
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initWmsPage, { once: true });

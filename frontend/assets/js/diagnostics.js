@@ -2,6 +2,7 @@
   if (document.body.dataset.diagnosticsView !== "events") return;
 
   const get = (id) => document.getElementById(id);
+  const { moscowInput, pageActions } = window.analysisControls;
   const form = get("diagnostics-filters");
   const tbody = get("diagnostics-rows");
   const detail = get("diagnostics-detail");
@@ -45,8 +46,8 @@
     return date.format(new Date(value)) + (fraction ? "," + fraction : "");
   }
 
-  async function fetchData(path, params, signal) {
-    const response = await fetch(`/api/diagnostics/${system}/${path}?${params}`, { signal });
+  async function fetchData(path, params, signal, sourceSystem = system) {
+    const response = await fetch(`/api/diagnostics/${sourceSystem}/${path}?${params}`, { signal, cache: "no-store" });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) {
       throw new Error(typeof data?.detail === "string" ? data.detail : `Ошибка загрузки (HTTP ${response.status}).`);
@@ -196,7 +197,7 @@
       if (request.signal.aborted) return;
       if (!applied.has("date_from") && !applied.has("date_to")) {
         for (const key of ["date_from", "date_to"]) {
-          const value = new Date(Date.parse(data[key]) + 3 * 3600000).toISOString().slice(0, 16);
+          const value = moscowInput(data[key]);
           applied.set(key, value);
           if (!form.elements[key].value) form.elements[key].value = value;
         }
@@ -251,16 +252,14 @@
   }
 
   const sort = window.dashboardControls.sortHeaders(
-    get("diagnostics-head"), "timestamp", linkParams.has("session") ? "asc" : "desc",
+    get("diagnostics-head"), "timestamp", linkParams.get("order") === "asc" || linkParams.has("session") ? "asc" : "desc",
     () => { offset = 0; loadRows(); },
   );
   if (linkParams.get("system") === "ut") form.elements.system.value = "ut";
   for (const key of fields) {
     if (!linkParams.has(key)) continue;
-    if ((key === "date_from" || key === "date_to") && /(?:Z|[+-]\d\d:\d\d)$/.test(linkParams.get(key))) {
-      const value = Date.parse(linkParams.get(key));
-      if (Number.isFinite(value)) form.elements[key].value = new Date(value + 3 * 3600000).toISOString().slice(0, 16);
-    } else form.elements[key].value = linkParams.get(key);
+    const value = linkParams.get(key);
+    form.elements[key].value = key.startsWith("date_") ? moscowInput(value) : value;
   }
 
   window.dashboardControls.periodPresets(form, () => apply());
@@ -269,6 +268,31 @@
   get("diagnostics-close").addEventListener("click", () => closeDetail(true));
   prev.addEventListener("click", () => { offset -= pageSize; loadRows(); });
   next.addEventListener("click", () => { offset += pageSize; loadRows(); });
+  get("diagnostics-chronology").addEventListener("click", () => {
+    if (sort.field !== "timestamp" || sort.direction !== "asc") {
+      get("diagnostics-head").querySelector('[data-column="timestamp"] button').click();
+    }
+  });
+  get("diagnostics-refresh").addEventListener("click", () => apply());
+  pageActions("diagnostics-export", "diagnostics-export-status", "tech-events.csv", [
+    ["Время записи", "timestamp"], ["Событие", "event_name"], ["Длительность, с", "duration_sec"],
+    ["Ожидание, с", "wait_sec"], ["Сеанс", "sessionID"], ["Соединение", "t_connectID"],
+    ["Пользователь", "usr"], ["Операция", "operation_name"], ["Каталог", "directory_name"],
+    ["Файл", "source_file"], ["Строка", "line_number"],
+  ], () => {
+    if (!applied.has("date_from") || !applied.has("date_to")) throw new Error("Сначала загрузите результаты.");
+    const params = new URLSearchParams(applied);
+    params.set("limit", "100");
+    params.set("order_by", sort.field);
+    params.set("order_dir", sort.direction);
+    const exportSystem = system;
+    return async (offset, signal) => {
+      params.set("offset", offset);
+      const data = await fetchData("events", params, signal, exportSystem);
+      return { rows: data.events, more: data.has_more };
+    };
+  });
+
   get("explorer-filters").hidden = false;
   get("explorer-workspace").hidden = false;
   apply(detailKeys.every((key) => linkParams.has(key))

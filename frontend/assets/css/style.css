@@ -505,3 +505,8 @@ body.sidebar-collapsed .main-content { margin-left:68px; }
 @media (max-width: 1100px) {
   .demo-log-inspector { max-height: none; }
 }
+
+.wms-detail-links { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0; }
+.wms-detail-links a, #wms-origin a, #locks-origin a { color: #93c5fd; }
+.wms-detail-links .subtitle { flex-basis: 100%; margin: 0; }
+.wms-table-tools { flex-wrap: wrap; }

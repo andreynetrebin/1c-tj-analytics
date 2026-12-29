@@ -23,10 +23,12 @@
       button.setAttribute("aria-pressed", "false");
       button.addEventListener("click", () => {
         const now = new Date(Date.now() + moscowOffset);
-        const end = now.toISOString().slice(0, 16);
+        const length = from.step === "1" ? 19 : 16;
+        const midnight = length === 19 ? "T00:00:00" : "T00:00";
+        const end = now.toISOString().slice(0, length);
         const start = hours === null
-          ? end.slice(0, 10) + "T00:00"
-          : new Date(now.getTime() - hours * 3600000).toISOString().slice(0, 16);
+          ? end.slice(0, 10) + midnight
+          : new Date(now.getTime() - hours * 3600000).toISOString().slice(0, length);
         from.value = start;
         to.value = start === end ? end.slice(0, 10) + "T00:01" : end;
         select(button);

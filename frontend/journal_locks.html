@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>Блокировки {{LOCK_SYSTEM}} · 1C TJ Analytics</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=table-controls">
+  <link rel="stylesheet" href="/assets/css/style.css?v=analysis">
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
-  <script src="/assets/js/dashboard_controls.js" defer></script>
-  <script src="/assets/js/journal_locks.js?v=table-controls" defer></script>
+  <script src="/assets/js/dashboard_controls.js?v=seconds" defer></script>
+  <script src="/assets/js/analysis_controls.js?v=analysis" defer></script>
+  <script src="/assets/js/journal_locks.js?v=analysis" defer></script>
 </head>
 <body data-locks-api="{{LOCK_API}}">
   <div class="app-shell">
@@ -24,10 +25,14 @@
       <section class="panel period-panel" aria-label="Период журнала">
         <form class="custom-period" id="locks-period">
           <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
-          <label>Начало периода<input type="datetime-local" name="date_from" required></label>
-          <label>Конец периода<input type="datetime-local" name="date_to" required></label>
+          <label>Начало периода<input type="datetime-local" step="1" name="date_from" required></label>
+          <label>Конец периода<input type="datetime-local" step="1" name="date_to" required></label>
+          <label>Сеанс<input type="text" name="session" maxlength="128"></label>
+          <label>Соединение<input type="number" name="connection" min="1" max="4294967295" step="1"></label>
+          <label>Длительность от, с<input type="number" name="min_sec" min="0" step="any"></label>
           <button type="submit" class="apply-period-button">Применить</button>
         </form>
+        <p id="locks-origin" class="subtitle" hidden></p>
       </section>
 
       <section class="locks-kpi" aria-labelledby="locks-kpi-heading">
@@ -35,6 +40,7 @@
           <div>
             <h2 id="locks-kpi-heading">Показатели блокировок</h2>
             <p id="locks-kpi-period" role="status">Загрузка показателей…</p>
+            <p id="locks-filter-note" hidden>Карточки и рейтинги показывают весь период. Фильтры по участникам и длительности действуют на список событий.</p>
           </div>
         </div>
         <p id="locks-kpi-error" class="error-message" role="alert" hidden></p>
@@ -91,6 +97,10 @@
               <h2 id="locks-heading">Ожидания блокировок</h2>
               <p id="locks-caption"></p>
             </div>
+            <div class="wms-table-tools">
+              <button type="button" class="refresh-button" id="locks-refresh">Обновить</button>
+              <button type="button" class="refresh-button" id="locks-export">Скачать CSV</button>
+            </div>
           </div>
           <p class="error-message" id="locks-error" role="alert" hidden></p>
           <div class="table-scroll">
@@ -117,6 +127,7 @@
               <tbody id="locks-rows"></tbody>
             </table>
           </div>
+          <p id="locks-export-status" class="subtitle" role="status"></p>
           <div class="wms-pagination">
             <span id="locks-page" aria-live="polite"></span>
             <div>
