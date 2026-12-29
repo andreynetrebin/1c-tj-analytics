@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#111827">
   <title>{{TITLE}} · 1C TJ Analytics</title>
   <link rel="stylesheet" href="/assets/css/style.css">
-  <link rel="stylesheet" href="/assets/css/diagnostics.css?v=insights">
+  <link rel="stylesheet" href="/assets/css/diagnostics.css?v=insights-help">
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
   <script src="/assets/js/dashboard_controls.js" defer></script>
   <script src="/assets/js/insights.js?v=insights" defer></script>
@@ -52,6 +52,15 @@
           </label>
           <button type="submit" class="apply-period-button">Применить</button>
         </form>
+        <details class="diagnostics-help">
+          <summary>Как расследовать медленную операцию</summary>
+          <ol>
+            <li>В «Производительности» нажмите название операции или время запроса в топе. В ленту передадутся нужные фильтры.</li>
+            <li>Если ищете вручную, выберите WMS или УТ, задайте короткий период и укажите сеанс или соединение. Группа «Диагностика» показывает основные типы записей. Для остальных выберите «Все события ТЖ».</li>
+            <li>Откройте строку и загляните в «Соседние события». Ищите рядом с <code>CALL</code> записи <code>SDBL</code> и SQL-запросы к СУБД, затем проверьте ожидания <code>TLOCK</code> и исключения <code>EXCP</code>.</li>
+          </ol>
+          <p>Совпадение по сеансу, соединению или потоку помогает сопоставить записи. Причину задержки уточняйте по времени и контексту.</p>
+        </details>
       </section>
 
       <div id="insights" hidden>
@@ -63,9 +72,12 @@
             </label>
             <label>Начало периода<input type="datetime-local" name="date_from"></label>
             <label>Конец периода<input type="datetime-local" name="date_to"></label>
-            <label>Порог Apdex T, с<input type="number" name="target" min="0.001" max="3600" step="any" value="1" required></label>
+            <label>Порог Apdex T, с<input type="number" name="target" min="0.001" max="3600" step="any" value="1" required aria-describedby="insights-target-hint">
+              <small id="insights-target-hint">Целевое время одного вызова</small>
+            </label>
             <label class="diagnostics-search">Ключевые операции
-              <input name="focus" maxlength="4096" placeholder="До 7 точных названий через ;">
+              <input name="focus" maxlength="4096" placeholder="Введите названия из таблицы" aria-describedby="insights-focus-hint">
+              <small id="insights-focus-hint">До 7 точных названий через точку с запятой</small>
             </label>
             <button type="submit" class="apply-period-button">Применить</button>
             <label class="insights-auto"><input type="checkbox" name="auto">Обновлять последние 24 ч каждую минуту</label>
@@ -80,19 +92,30 @@
 
         <section class="panel insights-panel" aria-labelledby="insights-call-title">
           <div class="panel-heading"><h2 id="insights-call-title">Производительность вызовов CALL</h2></div>
-          <p class="subtitle">Apdex использует пороги T и 4T. Операции сгруппированы по модулю и методу, если они записаны в ТЖ.</p>
+          <details class="diagnostics-help">
+            <summary>Как читать P50, P95, P99 и Apdex</summary>
+            <ul>
+              <li><strong>P50</strong> — медиана. В <strong>P95</strong> укладываются примерно 95% вызовов, в <strong>P99</strong> — примерно 99%. Рост P95 или P99 помогает заметить задержки у части вызовов.</li>
+              <li><strong>Apdex</strong> — оценка от 0 до 1. Вызов до порога T включительно даёт 1 балл, свыше T и до 4T включительно — 0,5 балла, дольше 4T — 0 баллов.</li>
+              <li><strong>Статус по P95.</strong> «Норма» — до T включительно, «Задержка» — свыше T и до 4T включительно, «Выше 4T» — превышение порога длительности.</li>
+            </ul>
+            <p>Если список ключевых операций пуст, таблица показывает до семи операций с наибольшей суммой длительностей. Нажмите название операции, чтобы открыть её вызовы в ленте.</p>
+          </details>
           <p class="subtitle" id="insights-operations-status" role="status"></p>
           <div id="insights-operation-cards" class="metrics-grid insights-metrics"></div>
           <div class="insights-chart" id="insights-call-chart"></div>
           <h3>Операции</h3>
           <div id="insights-operation-table"></div>
-          <p class="subtitle">Статус показывает отклонение P95 от порогов T и 4T.</p>
           <p class="subtitle" id="insights-resources" hidden></p>
         </section>
 
         <section class="panel insights-panel" aria-labelledby="insights-lock-title">
           <div class="panel-heading"><h2 id="insights-lock-title">Блокировки по часам</h2></div>
-          <p class="subtitle">Время ожидания рассчитано по записям TLOCK с указанным блокирующим соединением.</p>
+          <details class="diagnostics-help">
+            <summary>Чем записи TLOCK отличаются от ожиданий</summary>
+            <p>«Записи TLOCK» включает все события этого типа. В ожидания попадают записи с указанным блокирующим соединением. «Суммарное ожидание» складывает их положительные длительности и учитывает параллельные ожидания каждого сеанса.</p>
+            <p>В списке «На графике» можно отдельно выбрать ожидания, тайм-ауты или взаимоблокировки.</p>
+          </details>
           <p class="subtitle" id="insights-locks-status" role="status"></p>
           <div id="insights-lock-cards" class="metrics-grid insights-metrics"></div>
           <div class="insights-chart" id="insights-lock-chart"></div>
@@ -100,6 +123,10 @@
 
         <section class="panel insights-panel" aria-labelledby="insights-error-title">
           <div class="panel-heading"><h2 id="insights-error-title">Исключения EXCP</h2></div>
+          <details class="diagnostics-help">
+            <summary>За какой период считаются исключения</summary>
+            <p>Карточки «30 минут» и «24 часа» отсчитываются назад от конца выбранного периода. График и рейтинги используют весь выбранный период. Нажмите категорию, пользователя или сеанс, чтобы открыть соответствующий фильтр в ленте.</p>
+          </details>
           <p class="subtitle" id="insights-errors-status" role="status"></p>
           <div id="insights-error-cards" class="metrics-grid insights-metrics"></div>
           <div class="insights-chart" id="insights-error-chart"></div>
@@ -112,7 +139,7 @@
 
         <section class="panel insights-panel" aria-labelledby="insights-db-title">
           <div class="panel-heading"><h2 id="insights-db-title">10 самых медленных запросов к СУБД</h2></div>
-          <p class="subtitle">За 24 часа до конца выбранного периода.</p>
+          <p class="subtitle">За 24 часа до конца выбранного периода. Нажмите время запроса, чтобы открыть текст SQL и соседние записи.</p>
           <p class="subtitle" id="insights-database-status" role="status"></p>
           <div id="insights-db-table"></div>
         </section>
@@ -122,7 +149,7 @@
         <section class="panel wms-table-panel" aria-labelledby="diagnostics-table-title">
           <div class="panel-heading">
             <div><h2 id="diagnostics-table-title">Лента событий ТЖ</h2>
-            <p>Откройте запись, чтобы увидеть контекст и соседние события по сеансу, соединению или потоку.</p></div>
+            <p>«Длительность» — время события из ТЖ. «Ожидание» заполнено для TLOCK с указанным блокирующим соединением и положительной длительностью.</p></div>
           </div>
           <p id="diagnostics-error" class="error-message" role="alert" hidden></p>
           <div class="table-scroll">

@@ -79,3 +79,19 @@
   padding: 0; text-align: left; text-decoration: underline; background: none;
   border: 0; font: inherit; cursor: pointer;
 }
+
+.diagnostics-help {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid #29384f;
+  border-radius: 7px;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.diagnostics-help summary { color: #93c5fd; cursor: pointer; font-weight: 600; }
+.diagnostics-help summary:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.diagnostics-help :is(p, ol, ul) { margin: 8px 0 0; max-width: 90ch; }
+.diagnostics-help :is(ol, ul) { padding-inline-start: 20px; }
+.diagnostics-help li + li { margin-top: 5px; }
+.diagnostics-form label small { color: #94a3b8; font: inherit; }
