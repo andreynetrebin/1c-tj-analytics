@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#111827">
   <title>{{TITLE}} · 1C TJ Analytics</title>
   <link rel="stylesheet" href="/assets/css/style.css">
-  <link rel="stylesheet" href="/assets/css/diagnostics.css">
+  <link rel="stylesheet" href="/assets/css/diagnostics.css?v=insights">
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
   <script src="/assets/js/dashboard_controls.js" defer></script>
-  <script src="/assets/js/diagnostics.js" defer></script>
+  <script src="/assets/js/insights.js?v=insights" defer></script>
+  <script src="/assets/js/diagnostics.js?v=insights" defer></script>
 </head>
 <body data-diagnostics-view="{{VIEW}}">
   <div class="app-shell">
@@ -22,7 +23,7 @@
         </div>
       </header>
 
-      <section class="panel period-panel" aria-label="Фильтры технологического журнала">
+      <section class="panel period-panel" id="explorer-filters" aria-label="Фильтры технологического журнала" hidden>
         <form class="diagnostics-form" id="diagnostics-filters">
           <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
           <label>Система
@@ -30,39 +31,98 @@
           </label>
           <label>Начало периода<input type="datetime-local" name="date_from"></label>
           <label>Конец периода<input type="datetime-local" name="date_to"></label>
+          <label>Группа событий
+            <select name="family">
+              <option value="signals">Диагностика</option><option value="all">Все события ТЖ</option>
+              <option value="calls">Вызовы</option><option value="database">Запросы к СУБД и SDBL</option>
+              <option value="locks">Блокировки</option><option value="errors">Исключения</option>
+              <option value="admin">Администрирование</option>
+            </select>
+          </label>
           <label>Тип события<input name="event_name" maxlength="80" placeholder="Например, DBMSSQL"></label>
           <label>Длительность от, с<input type="number" name="min_sec" min="0" step="any"></label>
-          <label data-explorer>Сеанс<input name="session" maxlength="128"></label>
-          <label data-explorer>Соединение<input type="number" name="connection" min="0" max="4294967295" step="1"></label>
-          <label data-explorer>Пользователь<input name="user" maxlength="256"></label>
-          <label data-explorer class="diagnostics-search">Поиск по тексту
+          <label>Сеанс<input name="session" maxlength="128"></label>
+          <label>Соединение<input type="number" name="connection" min="0" max="4294967295" step="1"></label>
+          <label>Пользователь<input name="user" maxlength="256"></label>
+          <label>Операция<input name="operation" maxlength="512"></label>
+          <label>Рабочий процесс<input name="worker" maxlength="256"></label>
+          <label>Категория ошибки<input name="error_category" maxlength="256"></label>
+          <label class="diagnostics-search">Поиск по тексту
             <input name="search" type="search" maxlength="300" placeholder="Контекст, SQL, исключение или операция">
           </label>
           <button type="submit" class="apply-period-button">Применить</button>
         </form>
       </section>
 
-      <section id="performance-summary" aria-labelledby="performance-title" hidden>
-        <div class="charts-toolbar">
-          <div>
-            <h2 id="performance-title">Длительность событий</h2>
-            <p>Учитываются события с положительной длительностью. P95 — время, в которое укладывается примерно 95% таких событий.</p>
-          </div>
-        </div>
-        <p id="performance-status" class="subtitle" role="status"></p>
-        <div id="performance-metrics" class="metrics-grid"></div>
-        <div id="performance-chart" class="panel diagnostics-chart" hidden>
-          <h2>Динамика P95</h2>
-          <p id="performance-chart-caption" class="subtitle"></p>
-          <div id="performance-bars" class="diagnostics-bars" aria-hidden="true"></div>
-          <div id="performance-axis" class="diagnostics-axis" aria-hidden="true"></div>
-        </div>
-      </section>
+      <div id="insights" hidden>
+        <section class="panel period-panel" aria-label="Фильтры производительности">
+          <form id="insights-filters" class="diagnostics-form">
+            <div class="wms-period-presets" data-period-presets role="group" aria-label="Быстрый выбор периода"></div>
+            <label>Система
+              <select name="system"><option value="wms">WMS</option><option value="ut">УТ</option></select>
+            </label>
+            <label>Начало периода<input type="datetime-local" name="date_from"></label>
+            <label>Конец периода<input type="datetime-local" name="date_to"></label>
+            <label>Порог Apdex T, с<input type="number" name="target" min="0.001" max="3600" step="any" value="1" required></label>
+            <label class="diagnostics-search">Ключевые операции
+              <input name="focus" maxlength="4096" placeholder="До 7 точных названий через ;">
+            </label>
+            <button type="submit" class="apply-period-button">Применить</button>
+            <label class="insights-auto"><input type="checkbox" name="auto">Обновлять последние 24 ч каждую минуту</label>
+          </form>
+        </section>
 
-      <div class="wms-workspace-grid diagnostics-workspace">
+        <section class="panel insights-panel" aria-labelledby="insights-alert-title">
+          <div class="panel-heading"><h2 id="insights-alert-title">Сигналы</h2></div>
+          <p id="insights-alert-note" class="subtitle">Сигналы рассчитываются на конец выбранного периода.</p>
+          <ul id="insights-alerts" class="insights-alerts" aria-live="polite"></ul>
+        </section>
+
+        <section class="panel insights-panel" aria-labelledby="insights-call-title">
+          <div class="panel-heading"><h2 id="insights-call-title">Производительность вызовов CALL</h2></div>
+          <p class="subtitle">Apdex использует пороги T и 4T. Операции сгруппированы по модулю и методу, если они записаны в ТЖ.</p>
+          <p class="subtitle" id="insights-operations-status" role="status"></p>
+          <div id="insights-operation-cards" class="metrics-grid insights-metrics"></div>
+          <div class="insights-chart" id="insights-call-chart"></div>
+          <h3>Операции</h3>
+          <div id="insights-operation-table"></div>
+          <p class="subtitle">Статус показывает отклонение P95 от порогов T и 4T.</p>
+          <p class="subtitle" id="insights-resources" hidden></p>
+        </section>
+
+        <section class="panel insights-panel" aria-labelledby="insights-lock-title">
+          <div class="panel-heading"><h2 id="insights-lock-title">Блокировки по часам</h2></div>
+          <p class="subtitle">Время ожидания рассчитано по записям TLOCK с указанным блокирующим соединением.</p>
+          <p class="subtitle" id="insights-locks-status" role="status"></p>
+          <div id="insights-lock-cards" class="metrics-grid insights-metrics"></div>
+          <div class="insights-chart" id="insights-lock-chart"></div>
+        </section>
+
+        <section class="panel insights-panel" aria-labelledby="insights-error-title">
+          <div class="panel-heading"><h2 id="insights-error-title">Исключения EXCP</h2></div>
+          <p class="subtitle" id="insights-errors-status" role="status"></p>
+          <div id="insights-error-cards" class="metrics-grid insights-metrics"></div>
+          <div class="insights-chart" id="insights-error-chart"></div>
+          <div class="insights-rankings">
+            <div><h3>Категории</h3><div id="insights-error-categories"></div></div>
+            <div><h3>Пользователи</h3><div id="insights-error-users"></div></div>
+            <div><h3>Сеансы и соединения</h3><div id="insights-error-sessions"></div></div>
+          </div>
+        </section>
+
+        <section class="panel insights-panel" aria-labelledby="insights-db-title">
+          <div class="panel-heading"><h2 id="insights-db-title">10 самых медленных запросов к СУБД</h2></div>
+          <p class="subtitle">За 24 часа до конца выбранного периода.</p>
+          <p class="subtitle" id="insights-database-status" role="status"></p>
+          <div id="insights-db-table"></div>
+        </section>
+      </div>
+
+      <div class="wms-workspace-grid diagnostics-workspace" id="explorer-workspace" hidden>
         <section class="panel wms-table-panel" aria-labelledby="diagnostics-table-title">
           <div class="panel-heading">
-            <h2 id="diagnostics-table-title">События ТЖ</h2>
+            <div><h2 id="diagnostics-table-title">Лента событий ТЖ</h2>
+            <p>Откройте запись, чтобы увидеть контекст и соседние события по сеансу, соединению или потоку.</p></div>
           </div>
           <p id="diagnostics-error" class="error-message" role="alert" hidden></p>
           <div class="table-scroll">
@@ -71,6 +131,7 @@
                 <th scope="col" data-column="timestamp">Время записи</th>
                 <th scope="col" data-column="event_name">Событие</th>
                 <th scope="col" data-column="duration_sec">Длительность, с</th>
+                <th scope="col" data-column="wait_sec">Ожидание, с</th>
                 <th scope="col" data-column="session">Сеанс</th>
                 <th scope="col" data-column="connection">Соединение</th>
                 <th scope="col" data-column="user">Пользователь</th>

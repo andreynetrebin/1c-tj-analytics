@@ -1,5 +1,6 @@
 (() => {
-  const performanceView = document.body.dataset.diagnosticsView === "performance";
+  if (document.body.dataset.diagnosticsView !== "events") return;
+
   const get = (id) => document.getElementById(id);
   const form = get("diagnostics-filters");
   const tbody = get("diagnostics-rows");
@@ -13,13 +14,14 @@
   const date = new Intl.DateTimeFormat("ru-RU", {
     timeZone: "Europe/Moscow", dateStyle: "short", timeStyle: "medium",
   });
-  const fields = ["date_from", "date_to", "event_name", "min_sec"];
-  if (!performanceView) fields.push("session", "connection", "user", "search");
+  const fields = ["date_from", "date_to", "family", "event_name", "min_sec", "session", "connection",
+    "user", "operation", "worker", "error_category", "search"];
+  const linkParams = new URLSearchParams(location.search);
+  const detailKeys = ["event_us", "event_name", "directory", "source", "line"];
   let system;
   let applied;
   let offset = 0;
   let listRequest;
-  let summaryRequest;
   let detailRequest;
   let selected;
 
@@ -31,7 +33,7 @@
   }
 
   function show(value) {
-    return value === null || value === undefined || value === "" ? "—" : value;
+    return value == null || value === "" ? "—" : value;
   }
 
   function numeric(value) {
@@ -60,36 +62,86 @@
     selected = null;
   }
 
-  async function openEvent(row, tr) {
+  function recordParams(row) {
+    return new URLSearchParams({
+      event_us: row.event_us, event_name: row.event_name, directory: row.directory_name,
+      source: row.source_file, line: row.line_number,
+    });
+  }
+
+  function renderTrace(record) {
+    const trace = record.related;
+    const section = element("section", undefined, "diagnostics-trace");
+    section.append(element("h3", "Соседние события"));
+    if (!trace?.available) {
+      section.append(element("p", trace?.error
+        ? "Не удалось загрузить связанные записи."
+        : "В записи нет идентификатора для поиска связанных событий.", "subtitle"));
+      return section;
+    }
+    const bounds = `${eventTime(trace.date_from)} — ${eventTime(trace.date_to)}`;
+    section.append(element("p", `${bounds} · совпадения по сеансу, соединению или потоку`, "subtitle"));
+    if (trace.has_more) section.append(element("p", "Показано до 10 ближайших записей каждого типа диагностики.", "subtitle"));
+    if (!trace.events.length) {
+      section.append(element("p", "В этом окне совпадений нет.", "subtitle"));
+      return section;
+    }
+    const match = { session: "сеанс", connection: "соединение", thread: "поток" };
+    const list = element("ol");
+    const anchorIndex = trace.events.findIndex((row) => BigInt(row.event_us) >= BigInt(record.event_us));
+    const sequence = [...trace.events];
+    sequence.splice(anchorIndex < 0 ? sequence.length : anchorIndex, 0, record);
+    for (const row of sequence) {
+      const current = row === record;
+      const item = element("li", undefined, current ? "trace-anchor" : undefined);
+      const label = `${row.event_name} · ${eventTime(row.timestamp)}`;
+      if (current) item.append(element("strong", label + " · выбранное событие"));
+      else {
+        const button = element("button", label, "diagnostics-trace-link");
+        button.type = "button";
+        button.addEventListener("click", () => openEvent(recordParams(row), selected));
+        item.append(button);
+      }
+      const info = [current ? "" : `совпадение: ${match[row.match]}`, row.operation_name,
+        row.duration_sec > 0 ? `длительность ${numeric(row.duration_sec)} с` : "",
+        row.wait_sec ? `ожидание ${numeric(row.wait_sec)} с` : ""].filter(Boolean).join(" · ");
+      if (info) item.append(element("small", info));
+      list.append(item);
+    }
+    section.append(list);
+    return section;
+  }
+
+  async function openEvent(params, tr) {
     closeDetail();
     selected = tr;
-    tr.classList.add("selected");
+    tr?.classList.add("selected");
     detail.hidden = false;
     const target = get("diagnostics-detail-content");
     target.replaceChildren(element("p", "Загрузка…", "subtitle"));
     const request = new AbortController();
     detailRequest = request;
-    const params = new URLSearchParams({
-      event_us: row.event_us, event_name: row.event_name, directory: row.directory_name,
-      source: row.source_file, line: row.line_number,
-    });
+    params.set("related", "true");
     try {
       const record = await fetchData("event", params, request.signal);
       if (request.signal.aborted) return;
       const metadata = element("dl");
       for (const [label, value] of [
         ["Время записи", eventTime(record.timestamp)], ["Событие", record.event_name],
-        ["Длительность, с", numeric(record.duration_sec)], ["Сеанс", record.sessionID],
-        ["Соединение", record.t_connectID], ["Пользователь", record.usr], ["Процесс", record.p_processName],
-        ["Компьютер", record.t_computerName], ["Модуль", record.module], ["Метод", record.method],
-        ["Функция", record.func], ["Таблица", record.tableName], ["Каталог", record.directory_name],
-        ["Файл", record.source_file], ["Строка", record.line_number],
+        ["Длительность, с", numeric(record.duration_sec)], ["Ожидание, с", numeric(record.wait_sec)],
+        ["Сеанс", record.sessionID], ["Соединение", record.t_connectID], ["Пользователь", record.usr],
+        ["Блокирующие соединения", record.waitConnections], ["Процесс", record.p_processName],
+        ["Поток", record.osThread], ["Компьютер", record.t_computerName], ["Модуль", record.module],
+        ["Метод", record.method], ["Функция", record.func], ["Таблица", record.tableName],
+        ["DBPID", record.dbpid], ["CPUTime, с", record.cpuTime_sec], ["MemoryPeak, байт", record.memoryPeak],
+        ["Каталог", record.directory_name], ["Файл", record.source_file], ["Строка", record.line_number],
       ]) {
+        if (value == null || value === "") continue;
         metadata.append(element("dt", label), element("dd", show(value)));
       }
       const blocks = element("div", undefined, "wms-json-grid");
       for (const [key, label] of [
-        ["context", "Контекст 1С"], ["sql", "SQL"], ["sdbl", "SDBL"],
+        ["context", "Контекст 1С"], ["sql", "SQL"], ["sdbl", "SDBL"], ["locks", "Ресурс блокировки"],
         ["exception", "Исключение"], ["description", "Описание"],
       ]) {
         if (!record[key + "_preview"]) continue;
@@ -97,14 +149,18 @@
         section.append(element("h3", label), element("pre", record[key + "_preview"]));
         blocks.append(section);
       }
-      target.replaceChildren(metadata, blocks);
-      if (performanceView && (record.sessionID || record.t_connectID != null)) {
+      target.replaceChildren(metadata, blocks, renderTrace(record));
+      if (record.sessionID || record.t_connectID > 0) {
         const query = new URLSearchParams({
-          system, date_from: applied.get("date_from"), date_to: applied.get("date_to"),
+          system, family: "signals", date_from: applied.get("date_from") || form.elements.date_from.value,
+          date_to: applied.get("date_to") || form.elements.date_to.value,
         });
         if (record.sessionID) query.set("session", record.sessionID);
-        else query.set("connection", record.t_connectID);
-        const link = element("a", record.sessionID ? "Все события сеанса" : "Все события соединения");
+        else {
+          query.set("connection", record.t_connectID);
+          if (record.worker) query.set("worker", record.worker);
+        }
+        const link = element("a", record.sessionID ? "Лента сеанса за период" : "Лента соединения за период");
         link.href = `/events?${query}`;
         target.prepend(link);
       }
@@ -116,19 +172,13 @@
   function tableMessage(message) {
     const row = element("tr");
     const cell = element("td", message, "wms-empty");
-    cell.colSpan = 7;
+    cell.colSpan = get("diagnostics-head").querySelectorAll("th").length;
     row.append(cell);
     tbody.replaceChildren(row);
   }
 
-  async function loadRows(refreshSummary = false) {
+  async function loadRows(initialRecord) {
     listRequest?.abort();
-    if (refreshSummary) {
-      summaryRequest?.abort();
-      get("performance-metrics").replaceChildren();
-      get("performance-chart").hidden = true;
-      if (performanceView) get("performance-status").textContent = "Загрузка показателей…";
-    }
     closeDetail();
     const request = new AbortController();
     listRequest = request;
@@ -141,20 +191,17 @@
     params.set("limit", pageSize);
     params.set("order_by", sort.field);
     params.set("order_dir", sort.direction);
-    if (performanceView) params.set("measured", "true");
-    const hasPeriod = applied.has("date_from") && applied.has("date_to");
-    if (performanceView && refreshSummary && hasPeriod) loadSummary();
     try {
       const data = await fetchData("events", params, request.signal);
       if (request.signal.aborted) return;
-      if (!hasPeriod) {
+      if (!applied.has("date_from") && !applied.has("date_to")) {
         for (const key of ["date_from", "date_to"]) {
-          const value = data[key].slice(0, 16);
+          const value = new Date(Date.parse(data[key]) + 3 * 3600000).toISOString().slice(0, 16);
           applied.set(key, value);
           if (!form.elements[key].value) form.elements[key].value = value;
         }
       }
-      if (performanceView && refreshSummary && !hasPeriod) loadSummary();
+      let anchor;
       if (!data.events.length) {
         tableMessage("За выбранный период события не найдены.");
       } else {
@@ -163,15 +210,16 @@
           const tr = element("tr");
           tr.tabIndex = 0;
           for (const value of [
-            eventTime(row.timestamp), row.event_name, numeric(row.duration_sec), row.sessionID,
-            row.t_connectID, row.usr, row.operation_name,
+            eventTime(row.timestamp), row.event_name, numeric(row.duration_sec), numeric(row.wait_sec),
+            row.sessionID, row.t_connectID, row.usr, row.operation_name,
           ]) tr.append(element("td", show(value)));
-          tr.addEventListener("click", () => openEvent(row, tr));
+          tr.addEventListener("click", () => openEvent(recordParams(row), tr));
           tr.addEventListener("keydown", (event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
-            openEvent(row, tr);
+            openEvent(recordParams(row), tr);
           });
+          if (initialRecord && recordParams(row).toString() === initialRecord.toString()) anchor = tr;
           rows.append(tr);
         }
         tbody.replaceChildren(rows);
@@ -179,66 +227,18 @@
       pagination.textContent = data.events.length ? `Строки ${offset + 1}–${offset + data.events.length}` : "Нет строк";
       prev.disabled = offset === 0;
       next.disabled = !data.has_more;
+      if (initialRecord) openEvent(initialRecord, anchor);
     } catch (failure) {
       if (request.signal.aborted) return;
       error.hidden = false;
       error.textContent = failure.message;
       pagination.textContent = "";
       tableMessage("События не загружены.");
-      if (performanceView && refreshSummary && !hasPeriod) get("performance-status").textContent = failure.message;
+      if (initialRecord) openEvent(initialRecord);
     }
   }
 
-  function renderChart(points, minutes) {
-    if (!points.length) return;
-    const max = Math.max(...points.map((point) => point.p95_sec));
-    const first = new Date(points[0].timestamp).getTime();
-    const step = minutes * 60000;
-    const slots = Math.round((new Date(points.at(-1).timestamp).getTime() - first) / step) + 1;
-    const bars = get("performance-bars");
-    bars.style.gridTemplateColumns = `repeat(${slots}, minmax(0, 1fr))`;
-    bars.replaceChildren(...points.map((point) => {
-      const bar = element("span");
-      bar.style.gridColumn = String(Math.round((new Date(point.timestamp).getTime() - first) / step) + 1);
-      bar.style.gridRow = "1";
-      bar.style.height = `${100 * point.p95_sec / max}%`;
-      bar.title = `${date.format(new Date(point.timestamp))} · P95 ${numeric(point.p95_sec)} с · ${numeric(point.events)} событий`;
-      return bar;
-    }));
-    get("performance-chart-caption").textContent =
-      `Шаг ${minutes} мин · пиковый P95 ${numeric(max)} с. Наведите на столбец, чтобы увидеть значение.`;
-    get("performance-axis").replaceChildren(
-      element("span", date.format(new Date(first))),
-      element("span", date.format(new Date(points.at(-1).timestamp))),
-    );
-    get("performance-chart").hidden = false;
-  }
-
-  async function loadSummary() {
-    const request = new AbortController();
-    summaryRequest = request;
-    const status = get("performance-status");
-    try {
-      const { summary, timeline, bucket_minutes } = await fetchData("performance", applied, request.signal);
-      if (request.signal.aborted) return;
-      const cards = [
-        ["Событий с длительностью", summary.events, ""], ["Средняя", summary.avg_sec, " с"],
-        ["P95", summary.p95_sec, " с"], ["Максимум", summary.max_sec, " с"],
-      ].map(([label, value, unit]) => {
-        const card = element("article", undefined, "metric-card");
-        card.append(element("div", label, "metric-label"),
-                    element("strong", numeric(value) + (value == null ? "" : unit), "metric-value"));
-        return card;
-      });
-      get("performance-metrics").replaceChildren(...cards);
-      status.textContent = summary.events ? "" : "За этот период нет событий с положительной длительностью.";
-      renderChart(timeline, bucket_minutes);
-    } catch (failure) {
-      if (!request.signal.aborted) status.textContent = failure.message;
-    }
-  }
-
-  function apply() {
+  function apply(initialRecord) {
     if (!form.reportValidity()) return;
     system = form.elements.system.value;
     applied = new URLSearchParams();
@@ -247,28 +247,30 @@
       if (value) applied.set(key, value);
     }
     offset = 0;
-    loadRows(true);
+    loadRows(initialRecord);
   }
 
   const sort = window.dashboardControls.sortHeaders(
-    get("diagnostics-head"), performanceView ? "duration_sec" : "timestamp", "desc",
-    () => { offset = 0; loadRows(performanceView && !applied.has("date_from")); },
+    get("diagnostics-head"), "timestamp", linkParams.has("session") ? "asc" : "desc",
+    () => { offset = 0; loadRows(); },
   );
-  for (const field of form.querySelectorAll("[data-explorer]")) field.hidden = performanceView;
-  if (performanceView) {
-    get("performance-summary").hidden = false;
-    get("diagnostics-table-title").textContent = "События с длительностью";
-  }
-  const linkParams = new URLSearchParams(location.search);
   if (linkParams.get("system") === "ut") form.elements.system.value = "ut";
   for (const key of fields) {
-    if (linkParams.has(key)) form.elements[key].value = linkParams.get(key);
+    if (!linkParams.has(key)) continue;
+    if ((key === "date_from" || key === "date_to") && /(?:Z|[+-]\d\d:\d\d)$/.test(linkParams.get(key))) {
+      const value = Date.parse(linkParams.get(key));
+      if (Number.isFinite(value)) form.elements[key].value = new Date(value + 3 * 3600000).toISOString().slice(0, 16);
+    } else form.elements[key].value = linkParams.get(key);
   }
-  window.dashboardControls.periodPresets(form, apply);
+
+  window.dashboardControls.periodPresets(form, () => apply());
   form.addEventListener("submit", (event) => { event.preventDefault(); apply(); });
-  form.elements.system.addEventListener("change", apply);
+  form.elements.system.addEventListener("change", () => apply());
   get("diagnostics-close").addEventListener("click", () => closeDetail(true));
   prev.addEventListener("click", () => { offset -= pageSize; loadRows(); });
   next.addEventListener("click", () => { offset += pageSize; loadRows(); });
-  apply();
+  get("explorer-filters").hidden = false;
+  get("explorer-workspace").hidden = false;
+  apply(detailKeys.every((key) => linkParams.has(key))
+    ? new URLSearchParams(detailKeys.map((key) => [key, linkParams.get(key)])) : undefined);
 })();
