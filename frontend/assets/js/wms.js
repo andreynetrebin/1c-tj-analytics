@@ -3,6 +3,7 @@
   let page = 0, totalRows = 0, pageSize = 50, filtersLoaded = false;
   let selectedRequestId = null, actionRequest = 0, dashboardTimer = null;
   let sortBy = "request_ts", sortDir = "desc";
+  const secondsFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3, useGrouping: false });
   const { eventWindow, link, moscowInput, pageActions } = window.analysisControls;
   const incoming = new URLSearchParams(location.search);
   let detailRequest, dashboardRequest, filtersRequest, appliedParams;
@@ -58,7 +59,7 @@
     }
     if ($("wms-search").value.trim()) params.set("search", $("wms-search").value.trim());
     if ($("wms-body-search").value.trim()) params.set("body_search", $("wms-body-search").value.trim());
-    params.set("order_by", sortBy); params.set("order_dir", sortDir);
+    params.set("order_by", sortBy === "processing_sec" ? "processing_ms" : sortBy); params.set("order_dir", sortDir);
     if (includePaging) { params.set("start", String(page * pageSize)); params.set("length", String(pageSize)); }
     return params;
   }
@@ -160,7 +161,7 @@
     const rows = data.data || []; totalRows = Number(data.recordsFiltered || 0);
     if (!rows.length) {
       const tr = document.createElement("tr"), td = document.createElement("td");
-      td.colSpan = 7; td.className = "wms-empty"; td.textContent = "По заданным условиям записи не найдены";
+      td.colSpan = 8; td.className = "wms-empty"; td.textContent = "По заданным условиям записи не найдены";
       tr.appendChild(td); body.appendChild(tr);
     } else rows.forEach((item) => {
       const tr = document.createElement("tr");
@@ -176,6 +177,7 @@
       appendCell(tr,item.action);
       appendCell(tr,item.device);
       appendCell(tr,item.processing_ms);
+      appendCell(tr, item.processing_ms == null ? null : secondsFormat.format(item.processing_ms / 1000));
       appendCell(tr,item.request_id_text);
       body.appendChild(tr);
     });

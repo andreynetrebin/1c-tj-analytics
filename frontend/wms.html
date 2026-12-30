@@ -9,7 +9,7 @@
   
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
   <script src="/assets/js/analysis_controls.js?v=analysis" defer></script>
-  <script src="/assets/js/wms.js?v=analysis" defer></script>
+  <script src="/assets/js/wms.js?v=duration-seconds" defer></script>
 </head>
 <body>
 
@@ -96,9 +96,10 @@
                 <th data-sort="action">Action <span class="sort-indicator">↕</span></th>
                 <th data-sort="device">ТСД <span class="sort-indicator">↕</span></th>
                 <th data-sort="processing_ms">Длит. (мс) <span class="sort-indicator">↕</span></th>
+                <th data-sort="processing_sec">Длит. (сек) <span class="sort-indicator">↕</span></th>
                 <th data-sort="request_id">ID запроса <span class="sort-indicator">↕</span></th>
               </tr></thead>
-              <tbody id="wms-pairs-body"><tr><td colspan="7" class="wms-empty">Загрузка…</td></tr></tbody>
+              <tbody id="wms-pairs-body"><tr><td colspan="8" class="wms-empty">Загрузка…</td></tr></tbody>
             </table>
           </div>
           <p id="wms-export-status" class="subtitle" role="status"></p>
