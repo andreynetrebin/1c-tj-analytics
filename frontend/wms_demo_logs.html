@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="/assets/css/style.css?v=table-controls">
   <script src="/assets/js/layout.js?v=diagnostics" defer></script>
   <script src="/assets/js/dashboard_controls.js?v=seconds" defer></script>
-  <script src="/assets/js/wms_demo_logs.js?v=table-controls" defer></script>
+  <link rel="stylesheet" href="/assets/css/journal_event_tree.css">
+  <script src="/assets/js/journal_event_tree.js" defer></script>
+  <script src="/assets/js/wms_demo_logs.js?v=event-tree" defer></script>
 </head>
 <body data-demo-source="{{DEMO_SOURCE}}">
   <div class="app-shell">
@@ -34,12 +36,31 @@
           <label>Начало периода<input name="date_from" type="datetime-local" step="1" required></label>
           <label>Конец периода<input name="date_to" type="datetime-local" step="1" required></label>
           <label>Уровень<select name="level"><option value="">Все уровни</option></select></label>
-          <label><span id="demo-log-event-filter">Тип события</span><select name="event_type"><option value="">Все события</option></select></label>
+          <label id="demo-log-flat-event"><span id="demo-log-event-filter">Тип события</span><select name="event_type"><option value="">Все события</option></select></label>
+          <div class="journal-event-field" id="journal-event-field" hidden>
+            <span id="journal-event-label">Событие</span>
+            <button type="button" class="refresh-button" id="journal-event-trigger" aria-haspopup="dialog"
+                    aria-labelledby="journal-event-label journal-event-trigger">Все события</button>
+          </div>
           <label>Поиск<input name="search" type="search" maxlength="300"></label>
           <button type="submit" class="apply-period-button">Применить</button>
         </form>
         <p id="demo-log-filter-status" class="error-message" role="alert" hidden></p>
       </section>
+
+      <dialog class="journal-event-picker" id="journal-event-picker" aria-labelledby="journal-event-title">
+        <h2 id="journal-event-title">Выбор событий ЖР</h2>
+        <label class="journal-event-search">Поиск по событиям и группам
+          <input type="search" id="journal-event-search" autocomplete="off">
+        </label>
+        <div class="journal-event-options" id="journal-event-options"></div>
+        <div class="journal-event-actions">
+          <span id="journal-event-count" class="subtitle" role="status"></span>
+          <button type="button" class="refresh-button" id="journal-event-reset">Снять выбор</button>
+          <button type="button" class="refresh-button" id="journal-event-cancel">Отмена</button>
+          <button type="button" class="apply-period-button" id="journal-event-apply">Применить</button>
+        </div>
+      </dialog>
 
       <div class="wms-workspace-grid wms-demo-log-workspace">
         <section class="panel wms-table-panel" aria-labelledby="demo-log-list-title">

@@ -31,6 +31,7 @@
   const detailTitle = byId("demo-log-detail-title");
   const detail = byId("demo-log-detail-content");
   let filters = new URLSearchParams();
+  let journalSelection;
   let offset = 0;
   let listRequest;
   let detailRequest;
@@ -227,7 +228,7 @@
       if (request.signal.aborted) return;
       if (!filters.has("date_from")) {
         for (const name of ["date_from", "date_to"]) {
-          const value = data[name].slice(0, 16);
+          const value = data[name].slice(0, 19);
           filters.set(name, value);
           form.elements[name].value = value;
         }
@@ -253,7 +254,14 @@
     try {
       const data = await get(`${api}/filters`);
       form.elements.level.append(...data.levels.map((value) => new Option(levelLabel(value), value)));
-      form.elements.event_type.append(...data.types.map((value) => new Option((isAxelot && typeNames[value]) || value, value)));
+      if (!isAxelot && data.catalog_version && data.types.length) {
+        journalSelection = window.journalEventTree.picker(data.types, data.catalog_version, applyFilters);
+        form.elements.event_type.disabled = true;
+        byId("demo-log-flat-event").hidden = true;
+        byId("journal-event-field").hidden = false;
+      } else {
+        form.elements.event_type.append(...data.types.map((value) => new Option((isAxelot && typeNames[value]) || value, value)));
+      }
     } catch (failure) {
       const status = byId("demo-log-filter-status");
       status.textContent = failure.message;
@@ -263,6 +271,8 @@
 
   function applyFilters() {
     filters = new URLSearchParams([...new FormData(form)].filter(([, value]) => value.trim()));
+    const selection = journalSelection?.();
+    if (selection) filters.set("event_selection", selection);
     offset = 0;
     loadList();
   }

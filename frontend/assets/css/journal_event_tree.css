@@ -1,0 +1,46 @@
+.journal-event-field {
+  display: grid;
+  gap: 6px;
+  min-width: 154px;
+  color: #a5b4cb;
+  font-size: 11px;
+}
+.journal-event-field button { min-height: 34px; text-align: left; }
+.journal-event-picker {
+  width: min(660px, calc(100vw - 32px));
+  max-height: min(720px, calc(100dvh - 32px));
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #111b2d;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+.journal-event-picker[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 12px; }
+.journal-event-picker::backdrop { background: rgb(5 10 20 / 72%); }
+.journal-event-picker h2 { margin: 0; font-size: 16px; }
+.journal-event-picker .journal-event-search { display: grid; gap: 5px; font-size: 12px; color: #a5b4cb; }
+.journal-event-search input {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid #334155;
+  border-radius: 6px; background: #0d1728; color: #e2e8f0;
+}
+.journal-event-options {
+  min-height: 130px; max-height: 48dvh; overflow: auto; padding: 5px;
+  border: 1px solid #334155; border-radius: 6px; background: #0d1728;
+}
+.journal-event-options ul { padding-inline-start: 18px; margin: 0; list-style: none; }
+.journal-event-options > ul { padding-inline-start: 0; }
+.journal-tree-branch { display: flex; align-items: flex-start; }
+.journal-tree-toggle {
+  flex: 0 0 22px; min-height: 28px; border: 0; background: none;
+  color: #93c5fd; cursor: pointer; font-size: 14px;
+}
+.journal-tree-leaf { padding-inline-start: 22px; }
+.journal-tree-check {
+  display: flex; align-items: flex-start; gap: 6px; min-width: 0; padding: 4px 2px;
+  overflow-wrap: anywhere; font-size: 13px; line-height: 1.45; cursor: pointer;
+}
+.journal-tree-check input { flex: 0 0 auto; margin: 3px 0 0; accent-color: #3b82f6; }
+.journal-event-picker :is(button,input):focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
+.journal-event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.journal-event-actions #journal-event-count { margin-inline-end: auto; }
